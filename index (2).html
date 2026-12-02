@@ -1,0 +1,2180 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estratto Conto</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SUPABASE JS CLIENT -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        height: auto !important;
+      }
+      #schermata-login, #contenitore-app {
+        display: none !important;
+      }
+      #pdf-render-area {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .pagina-cliente-a4 {
+        page-break-after: always;
+        break-after: page;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .pagina-cliente-a4:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- SCHERMATA DI LOGIN INIZIALE -->
+  <div id="schermata-login" class="fixed inset-0 bg-slate-950 z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 p-8 rounded-3xl shadow-2xl max-w-md w-full space-y-6 text-center">
+      <div class="w-16 h-16 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-3xl mx-auto flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-indigo-600/30">
+        FC
+      </div>
+      <div>
+        <h1 class="text-xl font-black text-white">First Class B2B</h1>
+        <p class="text-xs text-slate-400 mt-1">Accedi con email e password del tuo account</p>
+      </div>
+
+      <form id="form-login-supabase" onsubmit="eseguiLoginSupabase(event)" class="space-y-4 text-left">
+        <div>
+          <label for="login-email" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Email</label>
+          <input
+            id="login-email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="nome@esempio.it"
+            class="w-full p-3.5 rounded-2xl bg-slate-800 text-white text-xs font-bold border border-slate-700 focus:border-indigo-500 outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Password</label>
+          <input
+            id="login-password"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••"
+            class="w-full p-3.5 rounded-2xl bg-slate-800 text-white text-xs font-bold border border-slate-700 focus:border-indigo-500 outline-none"
+          />
+        </div>
+
+        <p id="login-errore" class="hidden text-xs font-bold text-rose-400 bg-rose-950/50 border border-rose-800/60 p-3 rounded-xl"></p>
+
+        <button
+          type="submit"
+          id="btn-login-submit"
+          class="w-full flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs transition-all shadow-lg shadow-indigo-600/30 cursor-pointer"
+        >
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>Accedi al Portale</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APP PRINCIPALE -->
+  <div id="contenitore-app" class="hidden flex-1 flex flex-col md:flex-row min-h-screen">
+    
+    <!-- SIDEBAR LATERALE -->
+    <aside class="w-full md:w-64 bg-slate-900 text-slate-300 flex-shrink-0 flex flex-col justify-between p-4 min-h-screen border-r border-slate-800">
+      <div>
+        <div class="flex items-center gap-3 px-3 py-4 border-b border-slate-800">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-indigo-500/30">
+            FC
+          </div>
+          <div>
+            <h1 class="font-black text-white text-base leading-tight">First Class</h1>
+            <p id="label-ruolo-sidebar" class="text-[11px] text-indigo-400 font-bold uppercase tracking-wider">PORTALE AGENTE</p>
+          </div>
+        </div>
+
+        <nav class="mt-6 space-y-2">
+          <a href="#" onclick="cambiaSezione('incassi')" id="nav-incassi" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-600/30 transition-all text-left text-sm">
+            <i class="fa-solid fa-wallet text-xs w-5 text-center"></i>
+            <span>Incassi & Contabilità</span>
+            <i class="fa-solid fa-chevron-right text-xs ml-auto"></i>
+          </a>
+          <a href="#" onclick="cambiaSezione('estratto_storico')" id="nav-estratto_storico" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-slate-300 hover:bg-slate-800 hover:text-white transition-all text-left font-medium text-sm">
+            <i class="fa-solid fa-clock-rotate-left text-xs w-5 text-center text-amber-400"></i>
+            <span>Estratto Conto Storico</span>
+          </a>
+          <a href="#" onclick="cambiaSezione('clienti')" id="nav-clienti" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-slate-300 hover:bg-slate-800 hover:text-white transition-all text-left font-medium text-sm">
+            <i class="fa-solid fa-users text-xs w-5 text-center"></i>
+            <span>Sezione Clienti</span>
+          </a>
+          <a href="#" onclick="cambiaSezione('rappresentanti')" id="nav-rappresentanti" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-slate-300 hover:bg-slate-800 hover:text-white transition-all text-left font-medium text-sm">
+            <i class="fa-solid fa-user-tie text-xs w-5 text-center"></i>
+            <span>Sezione Rappresentanti</span>
+          </a>
+          <a href="#" onclick="cambiaSezione('distinte')" id="nav-distinte" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-slate-300 hover:bg-slate-800 hover:text-white transition-all text-left font-medium text-sm">
+            <i class="fa-solid fa-file-invoice-dollar text-xs w-5 text-center"></i>
+            <span>Sezione Distinte</span>
+          </a>
+          <a href="#" onclick="cambiaSezione('pxt_annullati')" id="nav-pxt_annullati" class="hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-slate-300 hover:bg-slate-800 hover:text-white transition-all text-left font-medium text-sm">
+            <i class="fa-solid fa-ban text-xs w-5 text-center text-rose-400"></i>
+            <span>PXT Annullati</span>
+          </a>
+          <a href="#" onclick="cambiaSezione('estrattonota')" id="nav-estrattonota" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-slate-300 hover:bg-slate-800 hover:text-white transition-all text-left font-medium text-sm">
+            <i class="fa-solid fa-print text-xs w-5 text-center"></i>
+            <span>Estratti Conti</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="pt-4 border-t border-slate-800">
+        <button onclick="eseguiLogout()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-900/40 text-rose-300 text-xs font-bold transition-all cursor-pointer">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i> Cambia Utente / Logout
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-y-auto bg-slate-100">
+      
+      <!-- TOPBAR -->
+      <header class="bg-white border-b border-slate-200/80 px-8 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-20 shadow-sm">
+        <div class="flex items-center gap-2 text-sm text-slate-500 font-medium">
+          <i class="fa-solid fa-building text-indigo-500 text-xs"></i>
+          <span>Gestionale First Class</span>
+          <span>/</span>
+          <span id="topbar-titolo-pagina" class="font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full text-xs border border-indigo-100">Area Personale</span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="relative">
+            <button onclick="toggleBoxNotifiche()" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center relative transition-all">
+              <i class="fa-solid fa-bell text-sm"></i>
+              <span id="badge-notifiche" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white">0</span>
+            </button>
+            <div id="box-notifiche-menu" class="hidden absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-4 space-y-3">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h4 class="text-xs font-black text-slate-900">Notifiche e Avvisi Sede</h4>
+                <button onclick="segnaNotificheLette()" class="text-[10px] font-bold text-indigo-600 hover:underline">Segna come lette</button>
+              </div>
+              <div id="lista-notifiche-corpo" class="space-y-2 max-h-60 overflow-y-auto text-xs"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 pl-3 border-l border-slate-200">
+            <div class="text-right">
+              <p id="topbar-ruolo-label" class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest">Rappresentante Attivo</p>
+              <p id="topbar-nome-utente" class="text-sm font-extrabold text-slate-900">MIGNOSA GIOVANNI</p>
+            </div>
+            <div id="topbar-avatar" class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white font-black flex items-center justify-center shadow-md text-lg">
+              MG
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="p-6 md:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- SEZIONE 1: INCASSI & CONTABILITA -->
+        <div id="sezione-incassi" class="space-y-6">
+          <div class="bg-white border border-slate-200 p-4 rounded-3xl shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-sm font-black shadow-md">
+                <i class="fa-solid fa-circle-info"></i>
+              </div>
+              <div>
+                <h4 class="text-xs font-black text-slate-900 uppercase tracking-wider">Flusso Operativo Incassi</h4>
+                <p class="text-[11px] text-slate-500">1. <strong class="text-slate-700">Bianco</strong> (Da incassare) → 2. <strong class="text-amber-600">Giallo</strong> (Incassato) → 3. <strong class="text-blue-600">Blu</strong> (In distinta spedita in attesa di conferma) → 4. <strong class="text-emerald-600">Verde</strong> (Confermato Sede).</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-xl text-[11px] font-bold">
+                <i class="fa-solid fa-clock mr-1"></i> In Attesa Denaro
+              </span>
+              <span class="bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-xl text-[11px] font-bold">
+                <i class="fa-solid fa-check mr-1"></i> Ricevuti / Chiusi
+              </span>
+            </div>
+          </div>
+
+          <!-- BANNER INTESTAZIONE -->
+          <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-3xl shadow-lg space-y-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-2xl text-indigo-300 shrink-0">
+                  <i class="fa-solid fa-briefcase"></i>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[10px] font-black uppercase tracking-widest text-indigo-300 bg-indigo-500/20 px-2.5 py-0.5 rounded border border-indigo-400/30">Estratto Conto Cloud</span>
+                    <span class="text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 rounded flex items-center gap-1.5">
+                      <i class="fa-solid fa-database text-[10px]"></i> Sincronizzato con Supabase
+                    </span>
+                  </div>
+                  <h2 id="banner-titolo-agente" class="text-2xl font-black tracking-tight mt-1">MIGNOSA GIOVANNI <span class="text-sm font-medium text-slate-300">(Zona: Campania / Sud)</span></h2>
+                  <p class="text-xs text-slate-300 mt-0.5">Gestione incassi, resi con detrazione provvigionale, fatture e note di credito senza provvigione.</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+                <div class="bg-amber-500/20 border border-amber-400/40 px-4 py-2.5 rounded-2xl text-right">
+                  <p class="text-[10px] font-bold uppercase text-amber-300">Incassati (Giallo)</p>
+                  <p id="banner-giallo" class="text-lg font-black text-amber-200">€ 0,00</p>
+                </div>
+                <div class="bg-emerald-500/20 border border-emerald-400/40 px-4 py-2.5 rounded-2xl text-right">
+                  <p class="text-[10px] font-bold uppercase text-emerald-300">Confermati Sede (Verde)</p>
+                  <p id="banner-verde" class="text-lg font-black text-emerald-200">€ 0,00</p>
+                </div>
+                <div class="bg-indigo-500/20 border border-indigo-400/40 px-4 py-2.5 rounded-2xl text-right">
+                  <p class="text-[10px] font-bold uppercase text-indigo-300">Provvigioni Nette</p>
+                  <p id="banner-provvigioni" class="text-lg font-black text-indigo-200">€ 0,00</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="stampaTuttiIncassiInSospeso()" class="bg-white hover:bg-slate-100 text-slate-900 font-black px-4 py-2.5 rounded-xl text-xs shadow-md flex items-center gap-2 transition-all">
+                  <i class="fa-solid fa-print text-indigo-600 text-sm"></i> Stampa Sospesi (1 Foglio per Cliente)
+                </button>
+                <button onclick="apriModalitaDistinta()" class="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs shadow-md flex items-center gap-2 transition-all">
+                  <i class="fa-solid fa-list-check text-sm"></i> 📋 Modalità Distinta (Seleziona Gialli)
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 bg-white/5 p-1.5 rounded-2xl border border-white/10">
+                <span class="text-[11px] font-bold text-slate-300 pl-2"><i class="fa-solid fa-user-tag text-indigo-400 mr-1"></i> Estratto Conto Cliente:</span>
+                <select id="select-cliente-pdf" class="bg-slate-800 text-white border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold outline-none"></select>
+                <button onclick="generaPdfEstrattoCliente()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-3.5 py-1.5 rounded-xl text-xs shadow-xs flex items-center gap-1.5 transition-all">
+                  <i class="fa-solid fa-print"></i> Stampa PDF Cliente A4
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANNELLO MODALITÀ DISTINTA -->
+          <div id="pannello-modalita-distinta" class="hidden bg-cyan-950 border border-cyan-500/60 p-6 rounded-3xl text-white space-y-4 shadow-xl">
+            <div class="flex items-center justify-between border-b border-cyan-800 pb-3">
+              <div>
+                <h3 class="text-sm font-black text-cyan-300 flex items-center gap-2">
+                  <i class="fa-solid fa-file-invoice-dollar"></i> Creazione Distinta di Incasso (Modalità Selezione)
+                </h3>
+                <p class="text-[11px] text-cyan-200 mt-0.5">Spunta i documenti gialli da includere nella distinta. Verranno inviati in Sede diventando Blu.</p>
+              </div>
+              <button onclick="chiudiModalitaDistinta()" class="text-slate-400 hover:text-white text-sm font-bold bg-cyan-900 px-3 py-1 rounded-xl">Chiudi Pannello</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-cyan-900/50 p-4 rounded-2xl border border-cyan-800">
+              <div>
+                <p class="text-[10px] uppercase font-bold text-cyan-300">Incassato Selezionato</p>
+                <p id="distinta-tot-incassato" class="text-lg font-black">€ 0,00</p>
+              </div>
+              <div>
+                <p class="text-[10px] uppercase font-bold text-cyan-300">Provvigioni Trattenute</p>
+                <p id="distinta-tot-provv" class="text-lg font-black">€ 0,00</p>
+              </div>
+              <div>
+                <p class="text-[10px] uppercase font-bold text-emerald-300">Netto da Mandare all'Azienda</p>
+                <p id="distinta-netto-azienda" class="text-lg font-black text-emerald-300">€ 0,00</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-3 pt-2">
+              <button onclick="generaDistintaProvvisoria()" class="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs shadow-md transition-all">
+                <i class="fa-solid fa-eye mr-1"></i> Stampa Distinta Provvisoria
+              </button>
+              <button onclick="chiudiEStampaDistintaUfficiale()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs shadow-md transition-all">
+                <i class="fa-solid fa-check-double mr-1"></i> Invia Distinta Ufficiale alla Sede (Diventa Blu)
+              </button>
+            </div>
+          </div>
+
+          <!-- SEZIONE NOTIFICHE DISTINTE IN SOSPESO PER ADMIN -->
+          <div id="pannello-distinte-admin" class="hidden bg-slate-900 border border-emerald-600/50 p-5 rounded-3xl text-white space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h4 class="text-sm font-black text-emerald-400 flex items-center gap-2">
+                <i class="fa-solid fa-box-archive"></i> Controllo Sede: Distinte Inviate dagli Agenti (Blu) in Attesa di Conferma (Verde)
+              </h4>
+              <span class="text-xs text-slate-400">Verifica e approvazione</span>
+            </div>
+            <div id="lista-distinte-pendenti" class="space-y-2"></div>
+          </div>
+
+          <!-- REGISTRAZIONE DOCUMENTO ADMIN -->
+          <div id="box-registrazione-admin" class="hidden bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div class="flex items-center gap-3">
+                <div class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs font-bold">
+                  <i class="fa-solid fa-plus"></i>
+                </div>
+                <h3 class="text-sm font-black text-slate-900">Registra Documento / Incasso</h3>
+              </div>
+              <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">Modalità Amministrativa</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-7 gap-3 items-end">
+              <div class="relative">
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">1. Cerca o Digita Cliente</label>
+                <input id="input-cerca-cliente" type="text" oninput="filtraClientiInput()" onkeydown="gestisciTastiAutocomplete(event)" placeholder="Digita nome cliente..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none">
+                <div id="box-suggerimenti-clienti" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded-xl shadow-lg max-h-48 overflow-y-auto z-30"></div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Tipo Doc.</label>
+                <select id="nuovo-tipo" onchange="gestisciNumeroDoc()" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none">
+                  <option value="PXT" selected>PXT (Preventivo - Con Provv.)</option>
+                  <option value="RESO">RESO (Negativo - Scala Provv.)</option>
+                  <option value="FTT">FTT (Fattura - No Provv.)</option>
+                  <option value="NC">NC (Nota Credito - No Provv.)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">N° PXT / Doc (Auto)</label>
+                <input id="nuovo-num" type="number" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-black text-indigo-600 outline-none">
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Rappresentante</label>
+                <input id="admin-rappresentante-auto" type="text" readonly class="w-full p-2.5 bg-slate-100 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 outline-none">
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Data Documento</label>
+                <input id="nuovo-data" type="text" placeholder="GG/MM/AAAA" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none">
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Importo €</label>
+                <input id="nuovo-importo" type="number" step="0.01" placeholder="0.00" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none">
+              </div>
+              <div>
+                <button onclick="aggiungiMovimentoAdmin()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs transition-all shadow-sm flex items-center justify-center gap-1">
+                  <i class="fa-solid fa-paper-plane">+</i> Inserisci
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- CONTROLLO SEQUENZA PXT -->
+          <div id="pannello-controllo-pxt" class="hidden bg-slate-900 text-white p-5 rounded-3xl shadow-md space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-sm font-black text-white flex items-center gap-2">
+                <i class="fa-solid fa-list-ol text-indigo-400"></i> Controllo Sede: Sequenza Progressiva PXT (Buchi di Numerazione)
+              </h4>
+              <div class="flex items-center gap-3">
+                <span id="info-pxt-ignorati" class="hidden text-[11px] text-amber-300 font-bold"></span>
+                <button id="btn-ripristina-pxt" onclick="ripristinaTuttiPxtIgnorati()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all">
+                  <i class="fa-solid fa-rotate-left mr-1"></i> Mostra Ignorati
+                </button>
+                <span class="text-[11px] text-slate-400">Clicca sulla <strong class="text-rose-300">X</strong> per annullare e archiviare il numero</span>
+              </div>
+            </div>
+            <div id="griglia-pxt" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- FILTRI -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+            <div id="box-filtro-rappresentante" class="hidden">
+              <label class="block text-[10px] font-extrabold text-emerald-600 uppercase mb-1">Filtra Rappresentante</label>
+              <select id="filtro-rappresentante" onchange="renderizzaTabella()" class="w-full p-2 bg-emerald-50 border border-emerald-300 rounded-xl text-xs font-bold text-emerald-900">
+                <option value="TUTTI">Tutti i rappresentanti</option>
+                <option value="MIGNOSA GIOVANNI">MIGNOSA GIOVANNI</option>
+                <option value="DE FELICE GIUSEPPE">DE FELICE GIUSEPPE</option>
+                <option value="CUTO' MARCO">CUTO' MARCO</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Filtra Cliente</label>
+              <select id="filtro-cliente" onchange="renderizzaTabella()" class="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800">
+                <option value="TUTTI">Tutti i clienti</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Stato Incasso</label>
+              <select id="filtro-stato" onchange="renderizzaTabella()" class="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800">
+                <option value="TUTTI">Tutti gli stati</option>
+                <option value="IN_ATTESA">Da Incassare (Bianco)</option>
+                <option value="INCASSATO_RAP">Incassati (Giallo)</option>
+                <option value="INVIATO_SEDE">In Distinta/Inviati (Blu)</option>
+                <option value="RICEVUTO_ADMIN">Confermati Sede (Verde)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Cerca Numero Doc</label>
+              <input type="text" id="filtro-testo" oninput="renderizzaTabella()" placeholder="Cerca..." class="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800">
+            </div>
+            <div>
+              <button onclick="resetFiltri()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold p-2 rounded-xl text-xs transition-all">
+                Mostra Tutto
+              </button>
+            </div>
+          </div>
+
+          <!-- TABELLA PRINCIPALE -->
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 id="tabella-titolo" class="font-black text-slate-900 text-base">Scheda Contabile — Portafoglio MIGNOSA GIOVANNI</h3>
+                <p id="tabella-sottotitolo" class="text-[11px] text-slate-500">💡 <strong class="text-indigo-600">Doppio click</strong> sullo stato per tornare indietro</p>
+              </div>
+              <span id="contatore-righe" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">-- movimenti</span>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50/70 text-slate-500 uppercase font-extrabold border-b border-slate-200 text-[11px]">
+                    <th id="th-check-distinta" class="p-4 hidden">SELEZIONA</th>
+                    <th class="p-4">PROG. / DOC</th>
+                    <th class="p-4" id="th-rappresentante-col">RAPPRESENTANTE</th>
+                    <th class="p-4">DATA</th>
+                    <th class="p-4">CLIENTE</th>
+                    <th class="p-4">IMPORTO €</th>
+                    <th class="p-4 text-center">% PROVV.</th>
+                    <th class="p-4 text-right">PROVV. €</th>
+                    <th class="p-4 text-right">STATO & AZIONI</th>
+                  </tr>
+                </thead>
+                <tbody id="tabella-incassi" class="divide-y divide-slate-100 font-medium text-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- RIEPILOGO PROVVIGIONI -->
+          <div class="bg-white rounded-3xl border border-indigo-200/80 shadow-sm overflow-hidden">
+            <div class="bg-gradient-to-r from-indigo-600 to-purple-600 p-5 text-white flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-lg">
+                  <i class="fa-solid fa-percent"></i>
+                </div>
+                <div>
+                  <h3 class="font-black text-base tracking-tight">Riepilogo Provvigioni Nette</h3>
+                  <p class="text-xs text-indigo-100">Calcolo provvigionale attivo su PXT e RESO (FTT e NC a provvigione zero)</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50/50">
+              <div class="bg-white border border-emerald-200 p-5 rounded-2xl shadow-xs flex items-center justify-between">
+                <div>
+                  <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Liquidabili (Verdi)</span>
+                  <h4 id="provv-verdi" class="text-2xl font-black text-emerald-700 mt-2">€ 0,00</h4>
+                </div>
+              </div>
+              <div class="bg-white border border-amber-200 p-5 rounded-2xl shadow-xs flex items-center justify-between">
+                <div>
+                  <span class="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-0.5 rounded">Incassati (Gialli)</span>
+                  <h4 id="provv-gialle" class="text-2xl font-black text-amber-600 mt-2">€ 0,00</h4>
+                </div>
+              </div>
+              <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-xs flex items-center justify-between">
+                <div>
+                  <span class="text-[10px] font-black uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded">Da Incassare (Bianchi)</span>
+                  <h4 id="provv-attesa" class="text-2xl font-black text-slate-700 mt-2">€ 0,00</h4>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEZIONE ESTRATTO CONTO STORICO PER CLIENTE -->
+        <div id="sezione-estratto_storico" class="hidden space-y-6">
+          <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <h2 class="text-lg font-black text-slate-900">Estratto Conto Storico per Cliente</h2>
+                <p id="descrizione-storico-ruolo" class="text-xs text-slate-500">Storico dettagliato di tutti gli incassi, distinte, provvigioni e saldi per chiarire eventuali dubbi. La cancellazione tramite <strong>X</strong> è riservata alla Sede (Admin).</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="select-cliente-storico" onchange="renderizzaEstrattoStoricoCliente()" class="p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-extrabold text-slate-900 outline-none"></select>
+                <button onclick="sincronizzaMovimentiInStoricoCliente()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-3.5 py-2.5 rounded-xl text-xs transition-all shadow-xs">
+                  <i class="fa-solid fa-rotate mr-1"></i> Importa da Incassi
+                </button>
+                <button onclick="stampaEstrattoStoricoCliente()" class="bg-slate-900 hover:bg-slate-800 text-white font-extrabold px-3.5 py-2.5 rounded-xl text-xs transition-all shadow-xs">
+                  <i class="fa-solid fa-print mr-1"></i> Stampa Storico
+                </button>
+              </div>
+            </div>
+
+            <!-- FORM AGGIUNTA RIGA STORICA -->
+            <div class="bg-slate-900 text-white p-5 rounded-2xl space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-black uppercase tracking-wider text-amber-300">Aggiungi Voce allo Storico Cliente</h3>
+                <span class="text-[10px] text-slate-400">Esempio: PXT 152 | 20/05/2025 | 235,25 | INC. 30/05 | DIST. 135 | PAG. PROVV. OK | SALDATO</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-8 gap-2.5 items-end">
+                <div>
+                  <label class="block text-[10px] font-extrabold text-slate-300 uppercase mb-1">Documento</label>
+                  <input id="storico-doc" type="text" placeholder="Es. PXT 152" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white outline-none">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-extrabold text-slate-300 uppercase mb-1">Data Doc</label>
+                  <input id="storico-data-doc" type="text" placeholder="20/05/2025" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white outline-none">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-extrabold text-slate-300 uppercase mb-1">Importo €</label>
+                  <input id="storico-importo" type="text" placeholder="235,25" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white outline-none">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-extrabold text-slate-300 uppercase mb-1">Incasso</label>
+                  <input id="storico-incasso" type="text" placeholder="INC. 30/05" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white outline-none">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-extrabold text-slate-300 uppercase mb-1">Distinta</label>
+                  <input id="storico-distinta" type="text" placeholder="DIST. 135" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white outline-none">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-extrabold text-slate-300 uppercase mb-1">Stato Provv.</label>
+                  <input id="storico-provv" type="text" placeholder="PAG. PROVV. OK" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white outline-none">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-extrabold text-slate-300 uppercase mb-1">Stato Saldo</label>
+                  <input id="storico-stato" type="text" placeholder="SALDATO" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white outline-none">
+                </div>
+                <div>
+                  <button onclick="aggiungiRigaEstrattoStorico()" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-3 py-2 rounded-xl text-xs transition-all shadow-sm">
+                    <i class="fa-solid fa-plus mr-1"></i> Aggiungi
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- TABELLA STORICO CLIENTE -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 uppercase font-extrabold border-b border-slate-200 text-[11px]">
+                    <th class="p-3">DOC</th>
+                    <th class="p-3">DATA DOC</th>
+                    <th class="p-3 text-right">IMPORTO</th>
+                    <th class="p-3">INCASSO</th>
+                    <th class="p-3">DISTINTA</th>
+                    <th class="p-3">PROVVIGIONI</th>
+                    <th class="p-3">STATO</th>
+                    <th id="th-elimina-storico" class="p-3 text-center">ELIMINA</th>
+                  </tr>
+                </thead>
+                <tbody id="tabella-estratto-storico" class="divide-y divide-slate-100 font-medium text-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEZIONE 2: SEZIONE CLIENTI -->
+        <div id="sezione-clienti" class="hidden space-y-6">
+          <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 class="text-lg font-black text-slate-900">Anagrafica Clienti First Class</h2>
+                <p class="text-xs text-slate-500">Elenco completo dei clienti registrati e relativi rappresentanti di riferimento</p>
+              </div>
+              <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">Gestione Sede</span>
+            </div>
+
+            <div class="bg-emerald-900/90 text-white p-5 rounded-2xl space-y-3">
+              <h3 class="text-xs font-black uppercase tracking-wider text-emerald-300">Aggiungi Nuovo Cliente</h3>
+              <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-[10px] font-extrabold text-emerald-300 uppercase mb-1">Nome Cliente / Ragione Sociale</label>
+                  <input id="input-nuovo-cliente-nome" type="text" placeholder="Es. NUOVO CLIENTE..." class="w-full p-2.5 bg-emerald-950 border border-emerald-700 rounded-xl text-xs font-bold text-white outline-none">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-extrabold text-emerald-300 uppercase mb-1">Rappresentante Di Riferimento</label>
+                  <select id="input-nuovo-cliente-rapp" class="w-full p-2.5 bg-emerald-950 border border-emerald-700 rounded-xl text-xs font-bold text-white outline-none">
+                    <option value="MIGNOSA GIOVANNI">MIGNOSA GIOVANNI</option>
+                    <option value="DE FELICE GIUSEPPE">DE FELICE GIUSEPPE</option>
+                    <option value="CUTO' MARCO">CUTO' MARCO</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-extrabold text-emerald-300 uppercase mb-1">Provvigione Standard %</label>
+                  <input id="input-nuovo-cliente-perc" type="number" step="0.5" value="10" class="w-full p-2.5 bg-emerald-950 border border-emerald-700 rounded-xl text-xs font-bold text-white outline-none">
+                </div>
+                <div class="flex items-end">
+                  <button onclick="aggiungiClienteDallaSezione()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs transition-all shadow-sm">
+                    <i class="fa-solid fa-check mr-1"></i> Salva Cliente
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 uppercase font-extrabold border-b border-slate-200">
+                    <th class="p-3">RAGIONE SOCIALE</th>
+                    <th class="p-3">RAPPRESENTANTE ASSEGNATO</th>
+                    <th class="p-3 text-center">PROVVIGIONE %</th>
+                    <th class="p-3 text-right">AZIONI</th>
+                  </tr>
+                </thead>
+                <tbody id="tabella-anagrafica-clienti" class="divide-y divide-slate-100 font-medium text-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEZIONE 3: SEZIONE RAPPRESENTANTI -->
+        <div id="sezione-rappresentanti" class="hidden space-y-6">
+          <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 class="text-lg font-black text-slate-900">Sezione Rappresentanti First Class</h2>
+                <p class="text-xs text-slate-500">Elenco degli agenti attivi nella rete commerciale</p>
+              </div>
+              <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">Rete Vendita</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="cards-rappresentanti"></div>
+          </div>
+        </div>
+
+        <!-- SEZIONE 4: SEZIONE DISTINTE -->
+        <div id="sezione-distinte" class="hidden space-y-6">
+          <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 class="text-lg font-black text-slate-900">Sezione Distinte — Archivio Storico PDF Chiusure</h2>
+                <p class="text-xs text-slate-500">Storico ufficiale di tutte le distinte di incasso generate e inviate</p>
+              </div>
+              <span class="text-xs font-bold text-cyan-600 bg-cyan-50 px-3 py-1 rounded-full border border-cyan-100">Archivio</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 uppercase font-extrabold border-b border-slate-200">
+                    <th class="p-3">ID DISTINTA</th>
+                    <th class="p-3">DATA</th>
+                    <th class="p-3">AGENTE</th>
+                    <th class="p-3 text-right">TOTALE INCASSATO</th>
+                    <th class="p-3 text-right">PROVVIGIONI</th>
+                    <th class="p-3 text-right">AZIONI</th>
+                  </tr>
+                </thead>
+                <tbody id="tabella-archivio-distinte-sezione" class="divide-y divide-slate-100 font-medium text-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEZIONE 6: PXT ANNULLATI (SIDEBAR ADMIN) -->
+        <div id="sezione-pxt_annullati" class="hidden space-y-6">
+          <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 class="text-lg font-black text-slate-900">Archivio PXT Annullati e Motivazioni</h2>
+                <p class="text-xs text-slate-500">Elenco completo dei progressivi PXT eliminati o annullati con relative motivazioni</p>
+              </div>
+              <span class="text-xs font-bold text-rose-600 bg-rose-50 px-3 py-1 rounded-full border border-rose-200">Controllo Sede</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 uppercase font-extrabold border-b border-slate-200">
+                    <th class="p-3">NUMERO PXT</th>
+                    <th class="p-3">DATA ANNULLAMENTO</th>
+                    <th class="p-3">MOTIVAZIONE</th>
+                    <th class="p-3 text-right">AZIONI</th>
+                  </tr>
+                </thead>
+                <tbody id="tabella-pxt-annullati-sezione" class="divide-y divide-slate-100 font-medium text-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEZIONE 5: ESTRATTI CONTI -->
+        <div id="sezione-estrattonota" class="hidden space-y-6">
+          <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 class="text-lg font-black text-slate-900">Estratti Conti e Reportistica A4</h2>
+                <p class="text-xs text-slate-500">Genera estratti conto formattati per singolo cliente o stampa le scadenze in sospeso</p>
+              </div>
+              <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">Stampe</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
+                <h3 class="font-bold text-sm text-slate-900"><i class="fa-solid fa-print text-indigo-600 mr-2"></i> Estratto Conto per Singolo Cliente</h3>
+                <p class="text-xs text-slate-600">Seleziona un cliente per generare l'estratto conto contabile ufficiale in formato PDF.</p>
+                <select id="select-estratto-conto-speciale" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none"></select>
+                <button onclick="generaPdfEstrattoClienteSpeciale()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold py-2.5 rounded-xl text-xs transition-all shadow-xs">
+                  <i class="fa-solid fa-file-pdf mr-1"></i> Stampa Estratto Conto A4
+                </button>
+              </div>
+
+              <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
+                <h3 class="font-bold text-sm text-slate-900"><i class="fa-solid fa-layer-group text-amber-600 mr-2"></i> Stampa Sospesi per Tutti i Clienti</h3>
+                <p class="text-xs text-slate-600">Genera un fascicolo di stampa con un foglio distinto per ogni cliente con incassi in sospeso.</p>
+                <button onclick="stampaTuttiIncassiInSospeso()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 rounded-xl text-xs transition-all shadow-xs mt-6">
+                  <i class="fa-solid fa-print mr-1"></i> Stampa Tutti i Sospesi (1 Foglio per Cliente)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- CONTENITORE DEDICATO ALLA STAMPA PDF -->
+  <div id="pdf-render-area" style="display: none;"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://zuephexvmkcbgjcuoauw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1ZXBoZXh2bWtjYmdqY3VvYXV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4NjUwNTMsImV4cCI6MjExMDQ0MTA1M30.U_txo1St405mz3Th9CfISS8ogaJy1IvoBZTl3etFhnA';
+    
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let ruoloCorrente = 'RAPPRESENTANTE';
+    let agenteSelezionato = 'MIGNOSA GIOVANNI';
+    let clienteSelezionatoAdmin = '';
+    let modalitaDistintaAttiva = false;
+    let indiceIndiceEvidenziato = -1;
+
+    const listaRappresentantiUfficiali = [
+      { nome: 'MIGNOSA GIOVANNI', zona: 'Campania / Sud', avatar: 'MG' },
+      { nome: 'DE FELICE GIUSEPPE', zona: 'Centro / Lazio', avatar: 'DF' },
+      { nome: "CUTO' MARCO", zona: 'Nord / Lombardia', avatar: 'CM' }
+    ];
+
+    let clientiAnagrafica = [];
+    let movimenti = [];
+    let distintePendenti = [];
+    let archivioDistinte = [];
+    let notificheApp = [];
+    let pxtIgnorati = [];
+    let pxtAnnullati = [];
+    let estrattoStorico = [];
+
+    async function eseguiLoginSupabase(event) {
+      event.preventDefault();
+
+      const emailInput = document.getElementById('login-email');
+      const passwordInput = document.getElementById('login-password');
+      const erroreEl = document.getElementById('login-errore');
+      const btnSubmit = document.getElementById('btn-login-submit');
+
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+
+      erroreEl.classList.add('hidden');
+      erroreEl.innerText = '';
+      btnSubmit.disabled = true;
+      btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Accesso in corso...</span>';
+
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error || !data.user) {
+          throw new Error('Email o password non validi.');
+        }
+
+        await avviaSessioneUtente(data.user);
+      } catch (err) {
+        erroreEl.innerText = err.message || 'Errore durante l’accesso.';
+        erroreEl.classList.remove('hidden');
+      } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Accedi al Portale</span>';
+      }
+    }
+
+    async function avviaSessioneUtente(user) {
+      const erroreEl = document.getElementById('login-errore');
+
+      const { data: profilo, error } = await supabaseClient
+        .from('profilo')
+        .select('user_id, ruolo, agente_id, nome')
+        .eq('user_id', user.id)
+        .single();
+
+      if (error || !profil) {
+        await supabaseClient.auth.signOut();
+        throw new Error('Profilo utente non configurato nella tabella profilo.');
+      }
+
+      document.getElementById('schermata-login').classList.add('hidden');
+      document.getElementById('contenitore-app').classList.remove('hidden');
+
+      if (profil.ruolo === 'admin') {
+        cambiaRuolo('ADMIN');
+      } else {
+        agenteSelezionato = profil.nome || user.email;
+        cambiaRuolo('RAPPRESENTANTE');
+      }
+
+      if (erroreEl) erroreEl.classList.add('hidden');
+      await caricaDatiDaSupabase();
+    }
+
+    async function eseguiLogout() {
+      await supabaseClient.auth.signOut();
+      document.getElementById('contenitore-app').classList.add('hidden');
+      document.getElementById('schermata-login').classList.remove('hidden');
+      const passEl = document.getElementById('login-password');
+      if (passEl) passEl.value = '';
+    }
+
+    function cambiaSezione(sezioneId) {
+      const sezioni = ['incassi', 'estratto_storico', 'clienti', 'rappresentanti', 'distinte', 'pxt_annullati', 'estrattonota'];
+      sezioni.forEach(s => {
+        const el = document.getElementById('sezione-' + s);
+        const nav = document.getElementById('nav-' + s);
+        if (el) el.classList.add('hidden');
+        if (nav) {
+          nav.className = 'w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-slate-300 hover:bg-slate-800 hover:text-white transition-all text-left font-medium text-sm';
+        }
+      });
+
+      const sezioneAttiva = document.getElementById('sezione-' + sezioneId);
+      const navAttivo = document.getElementById('nav-' + sezioneId);
+      if (sezioneAttiva) sezioneAttiva.classList.remove('hidden');
+      if (navAttivo) {
+        navAttivo.className = 'w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-600/30 transition-all text-left text-sm';
+      }
+
+      if (sezioneId === 'estratto_storico') { aggiornaSelectStoricoClienti(); renderizzaEstrattoStoricoCliente(); }
+      if (sezioneId === 'clienti') renderizzaAnagraficaClientiTabella();
+      if (sezioneId === 'rappresentanti') renderizzaSezioneRappresentanti();
+      if (sezioneId === 'distinte') renderizzaArchivioDistinteSezione();
+      if (sezioneId === 'pxt_annullati') renderizzaTabellaPxtAnnullatiSezione();
+      if (sezioneId === 'estrattonota') aggiornaSelectEstrattoContoSpeciale();
+    }
+
+    async function caricaDatiDaSupabase() {
+      try {
+        const { data, error } = await supabaseClient.from('dati_gestionale_prototipo').select('*');
+        if (error) { console.error('Errore caricamento:', error); return; }
+
+        if (data && data.length > 0) {
+          data.forEach(row => {
+            if (row.chiave === 'clienti') clientiAnagrafica = row.contenuto;
+            if (row.chiave === 'movimenti') movimenti = row.contenuto;
+            if (row.chiave === 'distinte_pendenti') distintePendenti = row.contenuto;
+            if (row.chiave === 'archivio_distinte') archivioDistinte = row.contenuto;
+            if (row.chiave === 'notifiche') notificheApp = row.contenuto;
+            if (row.chiave === 'pxt_ignorati') pxtIgnorati = row.contenuto || [];
+            if (row.chiave === 'pxt_annullati') pxtAnnullati = row.contenuto || [];
+            if (row.chiave === 'estratto_storico') estrattoStorico = row.contenuto || [];
+          });
+        } else {
+          clientiAnagrafica = [
+            { nome: 'NEW LINE', perc: 10, rappresentante: 'MIGNOSA GIOVANNI' },
+            { nome: 'GRIFFE', perc: 8, rappresentante: 'DE FELICE GIUSEPPE' },
+            { nome: 'ALOISIO', perc: 12, rappresentante: "CUTO' MARCO" },
+            { nome: 'GOLD LINE', perc: 10, rappresentante: 'MIGNOSA GIOVANNI' },
+            { nome: 'LELLO FUSCO', perc: 9, rappresentante: 'DE FELICE GIUSEPPE' }
+          ];
+          movimenti = [
+            { id: 1, rappresentante: 'MIGNOSA GIOVANNI', numPxt: 461, data: '14/11/2026', cliente: 'NEW LINE', tipo: 'PXT', importo: 1250.00, percProvv: 10, stato: 'IN_ATTESA' },
+            { id: 2, rappresentante: 'DE FELICE GIUSEPPE', numPxt: 102, data: '15/11/2026', cliente: 'GRIFFE', tipo: 'PXT', importo: 2400.00, percProvv: 8, stato: 'IN_ATTESA' }
+          ];
+          await salvaDatiSuSupabase();
+        }
+        aggiornaSelectClienti();
+        aggiornaSelectStoricoClienti();
+        renderizzaTabella();
+        renderizzaEstrattoStoricoCliente();
+        aggiornaBadgeNotifiche();
+      } catch (err) {
+        console.error('Connessione Supabase fallita:', err);
+      }
+    }
+
+    async function salvaDatiSuSupabase() {
+      const payload = [
+        { chiave: 'clienti', contenuto: clientiAnagrafica },
+        { chiave: 'movimenti', contenuto: movimenti },
+        { chiave: 'distinte_pendenti', contenuto: distintePendenti },
+        { chiave: 'archivio_distinte', contenuto: archivioDistinte },
+        { chiave: 'notifiche', contenuto: notificheApp },
+        { chiave: 'pxt_ignorati', contenuto: pxtIgnorati },
+        { chiave: 'pxt_annullati', contenuto: pxtAnnullati },
+        { chiave: 'estratto_storico', contenuto: estrattoStorico }
+      ];
+
+      for (const item of payload) {
+        await supabaseClient.from('dati_gestionale_prototipo').upsert({
+          chiave: item.chiave,
+          contenuto: item.contenuto,
+          aggiornato_il: new Date()
+        }, { onConflict: 'chiave' });
+      }
+    }
+
+    function formattaEuro(val) {
+      const absFormattato = Math.abs(val).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return val < 0 ? `-€ ${absFormattato}` : `€ ${absFormattato}`;
+    }
+
+    function getValoriRiga(m) {
+      const importoEffettivo = (m.tipo === 'NC' || m.tipo === 'RESO') ? -Math.abs(m.importo) : Math.abs(m.importo);
+      const isProvvigioneAttiva = (m.tipo === 'PXT' || m.tipo === 'RESO');
+      const percEffettiva = isProvvigioneAttiva ? m.percProvv : 0;
+      const provvigioneEffettiva = isProvvigioneAttiva ? (importoEffettivo * percEffettiva) / 100 : 0;
+      return { importoEffettivo, provvigioneEffettiva, percEffettiva };
+    }
+
+    function aggiornaSelectStoricoClienti() {
+      const sel = document.getElementById('select-cliente-storico');
+      if (!sel) return;
+      const attuale = sel.value;
+      const nomi = new Set(clientiAnagrafica.map(c => c.nome));
+      movimenti.forEach(m => nomi.add(m.cliente));
+      estrattoStorico.forEach(s => nomi.add(s.cliente));
+      const ordinati = Array.from(nomi).sort();
+      sel.innerHTML = '';
+      ordinati.forEach(nome => {
+        sel.innerHTML += `<option value="${nome}">${nome}</option>`;
+      });
+      if (attuale && ordinati.includes(attuale)) sel.value = attuale;
+    }
+
+    async function aggiungiRigaEstrattoStorico() {
+      const cliente = document.getElementById('select-cliente-storico').value;
+      const doc = document.getElementById('storico-doc').value.trim().toUpperCase();
+      const dataDoc = document.getElementById('storico-data-doc').value.trim();
+      const importoRaw = document.getElementById('storico-importo').value.trim().replace(',', '.');
+      const incasso = document.getElementById('storico-incasso').value.trim().toUpperCase();
+      const distinta = document.getElementById('storico-distinta').value.trim().toUpperCase();
+      const provv = document.getElementById('storico-provv').value.trim().toUpperCase();
+      const stato = document.getElementById('storico-stato').value.trim().toUpperCase();
+
+      if (!cliente || !doc) {
+        alert('Seleziona un cliente e inserisci il documento (es. PXT 152).');
+        return;
+      }
+
+      const importoNum = parseFloat(importoRaw);
+      const importoFormattato = !isNaN(importoNum)
+        ? importoNum.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : (importoRaw || '0,00');
+
+      estrattoStorico.unshift({
+        id: Date.now(),
+        cliente,
+        doc,
+        dataDoc: dataDoc || '-',
+        importo: importoFormattato,
+        incasso: incasso || '-',
+        distinta: distinta || '-',
+        provv: provv || '-',
+        stato: stato || 'IN CORSO'
+      });
+
+      document.getElementById('storico-doc').value = '';
+      document.getElementById('storico-data-doc').value = '';
+      document.getElementById('storico-importo').value = '';
+      document.getElementById('storico-incasso').value = '';
+      document.getElementById('storico-distinta').value = '';
+      document.getElementById('storico-provv').value = '';
+      document.getElementById('storico-stato').value = '';
+
+      await salvaDatiSuSupabase();
+      renderizzaEstrattoStoricoCliente();
+    }
+
+    async function sincronizzaMovimentiInStoricoCliente() {
+      const cliente = document.getElementById('select-cliente-storico').value;
+      if (!cliente) return;
+
+      const movCliente = movimenti.filter(m => m.cliente === cliente);
+      let aggiunti = 0;
+
+      movCliente.forEach(m => {
+        const docLabel = `${m.tipo} ${m.numPxt}`;
+        const esisteGia = estrattoStorico.some(s => s.cliente === cliente && s.doc === docLabel && s.dataDoc === m.data);
+        if (!esisteGia) {
+          const { importoEffettivo } = getValoriRiga(m);
+          const distTrovata = archivioDistinte.find(d => d.movimenti && d.movimenti.some(dm => dm.id === m.id));
+          let incLabel = 'DA INCASSARE';
+          let provvLabel = m.tipo === 'FTT' || m.tipo === 'NC' ? 'NO PROVV.' : 'IN ATTESA';
+          let statoLabel = 'INCASSATO DA RICEVERE';
+
+          if (m.stato === 'INCASSATO_RAP') {
+            incLabel = `INC. ${new Date().toLocaleDateString('it-IT').slice(0, 5)}`;
+            statoLabel = 'INCASSATO DA RICEVERE';
+          } else if (m.stato === 'INVIATO_SEDE') {
+            incLabel = `INC. ${new Date().toLocaleDateString('it-IT').slice(0, 5)}`;
+            statoLabel = 'NON RICEVUTO ADMIN';
+          } else if (m.stato === 'RICEVUTO_ADMIN') {
+            incLabel = `INC. ${new Date().toLocaleDateString('it-IT').slice(0, 5)}`;
+            provvLabel = 'PAG. PROVV. OK';
+            statoLabel = 'SALDATO/RICEVUTO';
+          }
+
+          estrattoStorico.unshift({
+            id: Date.now() + Math.floor(Math.random() * 10000),
+            cliente,
+            doc: docLabel,
+            dataDoc: m.data,
+            importo: Math.abs(importoEffettivo).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            incasso: incLabel,
+            distinta: distTrovata ? distTrovata.id : '-',
+            provv: provvLabel,
+            stato: statoLabel
+          });
+          aggiunti++;
+        }
+      });
+
+      if (aggiunti > 0) {
+        await salvaDatiSuSupabase();
+        renderizzaEstrattoStoricoCliente();
+        alert(`Importate ${aggiunti} voci nello storico di ${cliente}.`);
+      } else {
+        alert(`Nessun nuovo movimento da importare per ${cliente}.`);
+      }
+    }
+
+    async function eliminaRigaEstrattoStorico(id) {
+      if (ruoloCorrente !== 'ADMIN') {
+        alert("Solo l'amministratore può cancellare definitivamente una riga dallo storico.");
+        return;
+      }
+      if (confirm("Vuoi cancellare definitivamente questa riga dallo storico del cliente? L'operazione non si può annullare.")) {
+        estrattoStorico = estrattoStorico.filter(s => s.id !== id);
+        await salvaDatiSuSupabase();
+        renderizzaEstrattoStoricoCliente();
+      }
+    }
+
+    function renderizzaEstrattoStoricoCliente() {
+      const tbody = document.getElementById('tabella-estratto-storico');
+      const sel = document.getElementById('select-cliente-storico');
+      const thElimina = document.getElementById('th-elimina-storico');
+      if (!tbody || !sel) return;
+      const cliente = sel.value;
+      const isAdmin = ruoloCorrente === 'ADMIN';
+      const colspanTotale = isAdmin ? 8 : 7;
+
+      if (thElimina) {
+        thElimina.classList.toggle('hidden', !isAdmin);
+      }
+
+      tbody.innerHTML = '';
+
+      if (!cliente) {
+        tbody.innerHTML = `<tr><td colspan="${colspanTotale}" class="p-4 text-center text-slate-400 italic">Nessun cliente selezionato.</td></tr>`;
+        return;
+      }
+
+      const righe = estrattoStorico.filter(s => s.cliente === cliente);
+      if (righe.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${colspanTotale}" class="p-4 text-center text-slate-400 italic">Nessuna voce nello storico per ${cliente}. Puoi aggiungerne una sopra o cliccare su "Importa da Incassi".</td></tr>`;
+        return;
+      }
+
+      righe.forEach(r => {
+        const statoUpper = (r.stato || '').toUpperCase();
+        let badgeStato = 'bg-amber-50 text-amber-800 border border-amber-200';
+        if (statoUpper.includes('SALDATO') || statoUpper.includes('RICEVUTO') && !statoUpper.includes('NON')) {
+          badgeStato = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+        } else if (statoUpper.includes('NON RICEVUTO')) {
+          badgeStato = 'bg-rose-50 text-rose-700 border border-rose-200';
+        }
+
+        const cellaElimina = isAdmin
+          ? `<td class="p-3 text-center">
+              <button onclick="eliminaRigaEstrattoStorico(${r.id})" title="Cancella definitivamente" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 font-black text-xs inline-flex items-center justify-center transition-colors cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </td>`
+          : '';
+
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-black text-slate-900">${r.doc}</td>
+            <td class="p-3 text-slate-600 font-bold">${r.dataDoc}</td>
+            <td class="p-3 text-right font-black text-slate-900">${r.importo}</td>
+            <td class="p-3 font-bold text-indigo-700">${r.incasso}</td>
+            <td class="p-3 font-bold text-cyan-700">${r.distinta}</td>
+            <td class="p-3 font-bold text-slate-700">${r.provv}</td>
+            <td class="p-3"><span class="${badgeStato} px-2 py-0.5 rounded-lg text-[10px] font-extrabold">${r.stato}</span></td>
+            ${cellaElimina}
+          </tr>
+        `;
+      });
+    }
+
+    function stampaEstrattoStoricoCliente() {
+      const cliente = document.getElementById('select-cliente-storico').value;
+      if (!cliente) return alert('Seleziona un cliente.');
+      const righe = estrattoStorico.filter(s => s.cliente === cliente);
+      if (righe.length === 0) return alert('Nessuna voce da stampare per questo cliente.');
+
+      let righeHtml = '';
+      righe.forEach(r => {
+        righeHtml += `
+          <tr style="border-bottom: 1px solid #e2e8f0;">
+            <td style="padding: 8px; font-weight: bold;">${r.doc}</td>
+            <td style="padding: 8px;">${r.dataDoc}</td>
+            <td style="padding: 8px; text-align: right; font-weight: bold;">${r.importo}</td>
+            <td style="padding: 8px;">${r.incasso}</td>
+            <td style="padding: 8px;">${r.distinta}</td>
+            <td style="padding: 8px;">${r.provv}</td>
+            <td style="padding: 8px; font-weight: bold;">${r.stato}</td>
+          </tr>
+        `;
+      });
+
+      const areaRender = document.getElementById('pdf-render-area');
+      areaRender.style.display = 'block';
+      areaRender.innerHTML = `
+        <div style="font-family: 'Plus Jakarta Sans', sans-serif; padding: 16px; color: #1e293b; background: #ffffff; width: 100%; max-width: 190mm; margin: 0 auto; box-sizing: border-box;">
+          <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px;">
+            <div>
+              <h1 style="margin: 0; font-size: 18px; font-weight: 900; color: #0f172a;">ESTRATTO CONTO STORICO</h1>
+              <p style="margin: 3px 0 0; font-size: 12px; font-weight: 800; color: #4f46e5;">Cliente: ${cliente}</p>
+            </div>
+            <div style="text-align: right; font-size: 11px; color: #64748b;">
+              Data: ${new Date().toLocaleDateString('it-IT')}
+            </div>
+          </div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+            <thead>
+              <tr style="background: #f8fafc; border-bottom: 2px solid #cbd5e1; text-transform: uppercase;">
+                <th style="padding: 8px; text-align: left;">Doc</th>
+                <th style="padding: 8px; text-align: left;">Data Doc</th>
+                <th style="padding: 8px; text-align: right;">Importo</th>
+                <th style="padding: 8px; text-align: left;">Incasso</th>
+                <th style="padding: 8px; text-align: left;">Distinta</th>
+                <th style="padding: 8px; text-align: left;">Provvigioni</th>
+                <th style="padding: 8px; text-align: left;">Stato</th>
+              </tr>
+            </thead>
+            <tbody>${righeHtml}</tbody>
+          </table>
+        </div>
+      `;
+      window.print();
+      areaRender.style.display = 'none';
+      areaRender.innerHTML = '';
+    }
+
+    function filtraClientiInput() {
+      const query = document.getElementById('input-cerca-cliente').value.toUpperCase();
+      const box = document.getElementById('box-suggerimenti-clienti');
+      box.innerHTML = '';
+      indiceIndiceEvidenziato = -1;
+
+      if (!query) {
+        box.classList.add('hidden');
+        clienteSelezionatoAdmin = '';
+        document.getElementById('admin-rappresentante-auto').value = '';
+        return;
+      }
+
+      const filtrati = clientiAnagrafica.filter(c => c.nome.includes(query));
+      if (filtrati.length === 0) {
+        box.innerHTML = `<div class="p-2 text-xs text-slate-400 italic">Nessun cliente trovato</div>`;
+        box.classList.remove('hidden');
+        return;
+      }
+
+      filtrati.forEach((c, index) => {
+        const div = document.createElement('div');
+        div.className = 'suggerimento-item p-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 cursor-pointer border-b border-slate-100 flex justify-between items-center';
+        div.setAttribute('data-index', index);
+        div.innerHTML = `<span>${c.nome}</span> <span class="text-[10px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">${c.rappresentante}</span>`;
+        div.onclick = function() { selezionaClienteAutocomplete(c); };
+        box.appendChild(div);
+      });
+      box.classList.remove('hidden');
+    }
+
+    function selezionaClienteAutocomplete(c) {
+      document.getElementById('input-cerca-cliente').value = c.nome;
+      clienteSelezionatoAdmin = c.nome;
+      document.getElementById('admin-rappresentante-auto').value = c.rappresentante;
+      document.getElementById('box-suggerimenti-clienti').classList.add('hidden');
+      indiceIndiceEvidenziato = -1;
+      gestisciNumeroDoc();
+    }
+
+    function gestisciTastiAutocomplete(event) {
+      const box = document.getElementById('box-suggerimenti-clienti');
+      if (box.classList.contains('hidden')) return;
+      const items = box.querySelectorAll('.suggerimento-item');
+      if (items.length === 0) return;
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        indiceIndiceEvidenziato++;
+        if (indiceIndiceEvidenziato >= items.length) indiceIndiceEvidenziato = 0;
+        aggiornaEvidenziazioneSuggerimenti(items);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        indiceIndiceEvidenziato--;
+        if (indiceIndiceEvidenziato < 0) indiceIndiceEvidenziato = items.length - 1;
+        aggiornaEvidenziazioneSuggerimenti(items);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (indiceIndiceEvidenziato >= 0 && indiceIndiceEvidenziato < items.length) {
+          items[indiceIndiceEvidenziato].click();
+        }
+      }
+    }
+
+    function aggiornaEvidenziazioneSuggerimenti(items) {
+      items.forEach((item, idx) => {
+        if (idx === indiceIndiceEvidenziato) {
+          item.classList.add('bg-indigo-50', 'text-indigo-900');
+          item.scrollIntoView({ block: 'nearest' });
+        } else {
+          item.classList.remove('bg-indigo-50', 'text-indigo-900');
+        }
+      });
+    }
+
+    function gestisciNumeroDoc() {
+      const tipo = document.getElementById('nuovo-tipo').value;
+      const inputNum = document.getElementById('nuovo-num');
+      if (tipo === 'PXT') {
+        const maxPxt = movimenti.filter(m => m.tipo === 'PXT').reduce((max, m) => m.numPxt > max ? m.numPxt : max, 450);
+        inputNum.value = maxPxt + 1;
+        inputNum.disabled = false;
+      } else {
+        inputNum.value = '';
+        inputNum.placeholder = 'N° Doc...';
+      }
+    }
+
+    async function aggiungiMovimentoAdmin() {
+      if (ruoloCorrente !== 'ADMIN') {
+        alert("Operazione riservata all'amministratore.");
+        return;
+      }
+      const cliente = clienteSelezionatoAdmin || document.getElementById('input-cerca-cliente').value.trim().toUpperCase();
+      if (!cliente) { alert('Seleziona o scrivi un cliente valido.'); return; }
+
+      const clienteObj = clientiAnagrafica.find(c => c.nome === cliente);
+      const rappresentante = clienteObj ? clienteObj.rappresentante : 'MIGNOSA GIOVANNI';
+      const tipo = document.getElementById('nuovo-tipo').value;
+      const numPxt = parseInt(document.getElementById('nuovo-num').value) || 0;
+      let importo = parseFloat(document.getElementById('nuovo-importo').value);
+      const dataDoc = document.getElementById('nuovo-data').value.trim() || new Date().toLocaleDateString('it-IT');
+
+      if (!importo || isNaN(importo)) { alert('Inserisci un importo valido'); return; }
+
+      const percProvv = (tipo === 'PXT' || tipo === 'RESO') ? (clienteObj ? clienteObj.perc : 10) : 0;
+
+      if (tipo === 'NC' || tipo === 'RESO') {
+        importo = -Math.abs(importo);
+      } else {
+        importo = Math.abs(importo);
+      }
+
+      movimenti.unshift({
+        id: Date.now(),
+        rappresentante,
+        numPxt,
+        data: dataDoc,
+        cliente,
+        tipo,
+        importo,
+        percProvv,
+        stato: 'IN_ATTESA'
+      });
+
+      notificheApp.unshift({
+        id: Date.now(),
+        agente: rappresentante,
+        testo: `Nuovo documento ${tipo} #${numPxt} registrato per ${cliente} (€ ${importo.toFixed(2)})`,
+        data: new Date().toLocaleDateString('it-IT') + ' ' + new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'}),
+        letta: false
+      });
+
+      document.getElementById('nuovo-importo').value = '';
+      document.getElementById('input-cerca-cliente').value = '';
+      clienteSelezionatoAdmin = '';
+      document.getElementById('admin-rappresentante-auto').value = '';
+      document.getElementById('nuovo-data').value = new Date().toLocaleDateString('it-IT');
+
+      await salvaDatiSuSupabase();
+      aggiornaSelectClienti();
+      aggiornaSelectStoricoClienti();
+      renderizzaTabella();
+      aggiornaBadgeNotifiche();
+      alert('Documento registrato con successo.');
+    }
+
+    function stampaTuttiIncassiInSospeso() {
+      const fRapp = document.getElementById('filtro-rappresentante') ? document.getElementById('filtro-rappresentante').value : 'TUTTI';
+      let inSospeso = movimenti.filter(m => m.stato === 'IN_ATTESA');
+
+      if (ruoloCorrente === 'RAPPRESENTANTE') {
+        inSospeso = inSospeso.filter(m => m.rappresentante === agenteSelezionato);
+      } else if (fRapp !== 'TUTTI') {
+        inSospeso = inSospeso.filter(m => m.rappresentante === fRapp);
+      }
+
+      if (inSospeso.length === 0) {
+        alert("Ottimo! Non risultano incassi in sospeso da stampare.");
+        return;
+      }
+
+      const gruppiPerCliente = {};
+      inSospeso.forEach(m => {
+        if (!gruppiPerCliente[m.cliente]) gruppiPerCliente[m.cliente] = [];
+        gruppiPerCliente[m.cliente].push(m);
+      });
+
+      const nomiClientiOrdinati = Object.keys(gruppiPerCliente).sort();
+      let pagineHtml = '';
+
+      nomiClientiOrdinati.forEach((nomeCliente) => {
+        const docsCliente = gruppiPerCliente[nomeCliente].sort((a, b) => b.numPxt - a.numPxt);
+        let righeHtml = '';
+        let totaleCliente = 0;
+
+        docsCliente.forEach(m => {
+          const { importoEffettivo } = getValoriRiga(m);
+          totaleCliente += importoEffettivo;
+          const isNegativo = m.tipo === 'NC' || m.tipo === 'RESO' || importoEffettivo < 0;
+
+          righeHtml += `
+            <tr style="border-bottom: 1px solid #e2e8f0;">
+              <td style="padding: 10px; font-weight: bold; color: #0f172a;">${m.tipo} #${m.numPxt}</td>
+              <td style="padding: 10px; color: #475569;">${m.data}</td>
+              <td style="padding: 10px; text-align: right; font-weight: bold; ${isNegativo ? 'color: #e11d48;' : 'color: #0f172a;'}">${formattaEuro(importoEffettivo)}</td>
+              <td style="padding: 10px; text-align: right; font-weight: bold; color: #dc2626;">Da Saldare</td>
+            </tr>
+          `;
+        });
+
+        pagineHtml += `
+          <div class="pagina-cliente-a4" style="font-family: 'Plus Jakarta Sans', sans-serif; padding: 16px; color: #1e293b; background: #ffffff; width: 100%; max-width: 190mm; margin: 0 auto; box-sizing: border-box;">
+            <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #4f46e5; padding-bottom: 12px; margin-bottom: 18px;">
+              <div>
+                <h1 style="margin: 0; font-size: 20px; color: #0f172a; font-weight: 900;">ESTRATTO CONTO CLIENTE</h1>
+                <p style="margin: 4px 0 0; font-size: 12px; color: #4f46e5; text-transform: uppercase; font-weight: bold;">Cliente: ${nomeCliente}</p>
+              </div>
+              <div style="text-align: right;">
+                <p style="margin: 0; font-size: 10px; color: #64748b;">Situazione al:</p>
+                <p style="margin: 2px 0 0; font-size: 12px; font-weight: 800; color: #0f172a;">${new Date().toLocaleDateString('it-IT')} - ${new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'})}</p>
+              </div>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 20px;">
+              <thead>
+                <tr style="background: #f8fafc; color: #475569; text-transform: uppercase; font-weight: 800; border-bottom: 2px solid #cbd5e1;">
+                  <th style="padding: 10px; text-align: left;">Documento</th>
+                  <th style="padding: 10px; text-align: left;">Data</th>
+                  <th style="padding: 10px; text-align: right;">Importo</th>
+                  <th style="padding: 10px; text-align: right;">Stato Pagamento</th>
+                </tr>
+              </thead>
+              <tbody>${righeHtml}</tbody>
+            </table>
+
+            <div style="display: flex; justify-content: flex-end;">
+              <div style="background: #f8fafc; padding: 12px 16px; border-radius: 12px; width: 280px; border: 1px solid #cbd5e1;">
+                <div style="display: flex; justify-content: space-between; font-size: 13px; color: #0f172a; font-weight: 900;">
+                  <span>Totale Documenti Emessi:</span>
+                  <span>${formattaEuro(totaleCliente)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      const areaRender = document.getElementById('pdf-render-area');
+      areaRender.style.display = 'block';
+      areaRender.innerHTML = pagineHtml;
+      window.print();
+      areaRender.style.display = 'none';
+      areaRender.innerHTML = '';
+    }
+
+    function aggiornaSelectClienti() {
+      const selFiltro = document.getElementById('filtro-cliente');
+      const selPdf = document.getElementById('select-cliente-pdf');
+      
+      if (selFiltro) {
+        const valFiltro = selFiltro.value;
+        selFiltro.innerHTML = '<option value="TUTTI">Tutti i clienti</option>';
+        clientiAnagrafica.forEach(c => {
+          selFiltro.innerHTML += `<option value="${c.nome}">${c.nome}</option>`;
+        });
+        selFiltro.value = valFiltro;
+      }
+
+      if (selPdf) {
+        const valPdf = selPdf.value;
+        selPdf.innerHTML = '';
+        clientiAnagrafica.forEach(c => {
+          selPdf.innerHTML += `<option value="${c.nome}">${c.nome}</option>`;
+        });
+        selPdf.value = valPdf;
+      }
+      aggiornaSelectEstrattoContoSpeciale();
+      aggiornaSelectStoricoClienti();
+    }
+
+    function aggiornaSelectEstrattoContoSpeciale() {
+      const sel = document.getElementById('select-estratto-conto-speciale');
+      if (!sel) return;
+      sel.innerHTML = '';
+      clientiAnagrafica.forEach(c => {
+        sel.innerHTML += `<option value="${c.nome}">${c.nome} (${c.rappresentante})</option>`;
+      });
+    }
+
+    async function aggiungiClienteDallaSezione() {
+      if (ruoloCorrente !== 'ADMIN') {
+        alert("Operazione riservata all'amministratore.");
+        return;
+      }
+      const nomeInput = document.getElementById('input-nuovo-cliente-nome');
+      const rappInput = document.getElementById('input-nuovo-cliente-rapp').value;
+      const percInput = document.getElementById('input-nuovo-cliente-perc');
+      const nome = nomeInput.value.trim().toUpperCase();
+      const perc = parseFloat(percInput.value);
+
+      if (!nome) { alert('Inserisci un nome cliente valido'); return; }
+      if (clientiAnagrafica.some(c => c.nome === nome)) { alert('Cliente già esistente in anagrafica'); return; }
+
+      clientiAnagrafica.push({ nome, perc, rappresentante: rappInput });
+      nomeInput.value = '';
+      await salvaDatiSuSupabase();
+      aggiornaSelectClienti();
+      renderizzaAnagraficaClientiTabella();
+      alert(`Cliente "${nome}" associato a ${rappInput} aggiunto con successo!`);
+      renderizzaTabella();
+    }
+
+    async function eliminaCliente(nomeCliente) {
+      if (ruoloCorrente !== 'ADMIN') {
+        alert("Operazione riservata all'amministratore.");
+        return;
+      }
+      if (confirm(`Vuoi eliminare il cliente "${nomeCliente}" dall'anagrafica?`)) {
+        clientiAnagrafica = clientiAnagrafica.filter(c => c.nome !== nomeCliente);
+        await salvaDatiSuSupabase();
+        aggiornaSelectClienti();
+        renderizzaAnagraficaClientiTabella();
+        renderizzaTabella();
+      }
+    }
+
+    function renderizzaAnagraficaClientiTabella() {
+      const tbody = document.getElementById('tabella-anagrafica-clienti');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (clientiAnagrafica.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400 italic">Nessun cliente in anagrafica.</td></tr>`;
+        return;
+      }
+
+      clientiAnagrafica.forEach(c => {
+        const btnElimina = ruoloCorrente === 'ADMIN'
+          ? `<button onclick="eliminaCliente('${c.nome}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold px-3 py-1 rounded-lg text-xs"><i class="fa-solid fa-trash mr-1"></i> Elimina</button>`
+          : '<span class="text-slate-400 text-[11px]">Solo Admin</span>';
+
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-extrabold text-slate-900">${c.nome}</td>
+            <td class="p-3 font-bold text-indigo-600">${c.rappresentante}</td>
+            <td class="p-3 text-center font-bold">${c.perc}%</td>
+            <td class="p-3 text-right">${btnElimina}</td>
+          </tr>
+        `;
+      });
+    }
+
+    function renderizzaSezioneRappresentanti() {
+      const container = document.getElementById('cards-rappresentanti');
+      if (!container) return;
+      container.innerHTML = '';
+
+      listaRappresentantiUfficiali.forEach(r => {
+        const clientiRapp = clientiAnagrafica.filter(c => c.rappresentante === r.nome);
+        const movRapp = movimenti.filter(m => m.rappresentante === r.nome);
+        let totMov = movRapp.reduce((acc, m) => acc + getValoriRiga(m).importoEffettivo, 0);
+
+        container.innerHTML += `
+          <div class="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-3">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-indigo-600 text-white font-black flex items-center justify-center text-base shadow-sm">
+                ${r.avatar}
+              </div>
+              <div>
+                <h3 class="font-black text-slate-900 text-sm">${r.nome}</h3>
+                <p class="text-[11px] text-slate-500">Zona: ${r.zona}</p>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-200 text-xs space-y-1 text-slate-700">
+              <p>Clienti seguiti: <strong>${clientiRapp.length}</strong></p>
+              <p>Movimenti registrati: <strong>${movRapp.length}</strong></p>
+              <p>Volume contabile: <strong class="text-indigo-600">${formattaEuro(totMov)}</strong></p>
+            </div>
+            <button onclick="selezionaRappresentanteEGo('${r.nome}')" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 rounded-xl text-xs transition-all">
+              Visualizza Portafoglio
+            </button>
+          </div>
+        `;
+      });
+    }
+
+    function selezionaRappresentanteEGo(nomeRapp) {
+      if (ruoloCorrente !== 'ADMIN') return;
+      agenteSelezionato = nomeRapp;
+      const filtroRapp = document.getElementById('filtro-rappresentante');
+      if (filtroRapp) filtroRapp.value = nomeRapp;
+      cambiaSezione('incassi');
+      renderizzaTabella();
+    }
+
+    function renderizzaArchivioDistinteSezione() {
+      const tbody = document.getElementById('tabella-archivio-distinte-sezione');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (archivioDistinte.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400 italic">Nessuna distinta archiviata.</td></tr>`;
+        return;
+      }
+
+      archivioDistinte.forEach(d => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-bold text-indigo-600">${d.id}</td>
+            <td class="p-3 text-slate-500">${d.data}</td>
+            <td class="p-3 font-bold">${d.agente}</td>
+            <td class="p-3 text-right font-extrabold">${formattaEuro(d.totale)}</td>
+            <td class="p-3 text-right font-bold text-indigo-600">${formattaEuro(d.provvigioni)}</td>
+            <td class="p-3 text-right">
+              <button onclick='stampaHtmlDistinta(${JSON.stringify(d.movimenti)}, "RISTAMPA — ${d.id}")' class="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-bold px-3 py-1 rounded-lg text-xs">
+                <i class="fa-solid fa-print mr-1"></i> Ristampa
+              </button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    async function eliminaMovimento(id) {
+      if (ruoloCorrente !== 'ADMIN') {
+        alert("Operazione riservata all'amministratore.");
+        return;
+      }
+      if (confirm("Sei sicuro di voler eliminare definitivamente questo movimento?")) {
+        movimenti = movimenti.filter(m => m.id !== id);
+        await salvaDatiSuSupabase();
+        renderizzaTabella();
+      }
+    }
+
+    function cambiaRuolo(nuovoRuolo) {
+      ruoloCorrente = nuovoRuolo;
+      modalitaDistintaAttiva = false;
+      const boxAdmin = document.getElementById('box-registrazione-admin');
+      const pannelloPxt = document.getElementById('pannello-controllo-pxt');
+      const boxFiltroRapp = document.getElementById('box-filtro-rappresentante');
+      const pannelloDistinteAdmin = document.getElementById('pannello-distinte-admin');
+      const pannelloModalitaDistinta = document.getElementById('pannello-modalita-distinta');
+      const navPxtAnnullati = document.getElementById('nav-pxt_annullati');
+      const sottotitoloTabella = document.getElementById('tabella-sottotitolo');
+
+      if (pannelloModalitaDistinta) pannelloModalitaDistinta.classList.add('hidden');
+
+      if (ruoloCorrente === 'RAPPRESENTANTE') {
+        if (boxAdmin) boxAdmin.classList.add('hidden');
+        if (pannelloPxt) pannelloPxt.classList.add('hidden');
+        if (boxFiltroRapp) boxFiltroRapp.classList.add('hidden');
+        if (pannelloDistinteAdmin) pannelloDistinteAdmin.classList.add('hidden');
+        if (navPxtAnnullati) navPxtAnnullati.classList.add('hidden');
+        if (sottotitoloTabella) sottotitoloTabella.innerHTML = `💡 <strong class="text-indigo-600">Doppio click</strong> sullo stato per tornare indietro`;
+        document.getElementById('topbar-titolo-pagina').innerText = 'Vista Rappresentante: ' + agenteSelezionato;
+        document.getElementById('topbar-ruolo-label').innerText = 'Rappresentante Attivo';
+        document.getElementById('topbar-nome-utente').innerText = agenteSelezionato;
+        document.getElementById('label-ruolo-sidebar').innerText = 'PORTALE AGENTE';
+      } else {
+        if (boxAdmin) boxAdmin.classList.remove('hidden');
+        if (pannelloPxt) pannelloPxt.classList.remove('hidden');
+        if (boxFiltroRapp) boxFiltroRapp.classList.remove('hidden');
+        if (pannelloDistinteAdmin) pannelloDistinteAdmin.classList.remove('hidden');
+        if (navPxtAnnullati) navPxtAnnullati.classList.remove('hidden');
+        if (sottotitoloTabella) sottotitoloTabella.innerHTML = `💡 <strong class="text-indigo-600">Doppio click</strong> sullo stato per tornare indietro | 🗑️ Icona cestino per eliminare riga (Esclusiva Admin)`;
+        document.getElementById('topbar-titolo-pagina').innerText = 'Vista Sede Centrale (Admin)';
+        document.getElementById('topbar-ruolo-label').innerText = 'Amministratore Sede';
+        document.getElementById('topbar-nome-utente').innerText = 'DIREZIONE SEDE';
+        document.getElementById('label-ruolo-sidebar').innerText = 'PORTALE SEDE';
+      }
+      renderizzaTabella();
+      renderizzaEstrattoStoricoCliente();
+      aggiornaBadgeNotifiche();
+    }
+
+    function aggiornaBadgeNotifiche() {
+      const nonLette = notificheApp.filter(n => n.agente === agenteSelezionato && !n.letta);
+      const badge = document.getElementById('badge-notifiche');
+      const corpo = document.getElementById('lista-notifiche-corpo');
+
+      if (nonLette.length > 0) {
+        badge.innerText = nonLette.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      corpo.innerHTML = '';
+      const notificheAgente = notificheApp.filter(n => n.agente === agenteSelezionato);
+      if (notificheAgente.length === 0) {
+        corpo.innerHTML = `<p class="text-slate-400 italic">Nessuna notifica recente.</p>`;
+        return;
+      }
+
+      notificheAgente.forEach(n => {
+        corpo.innerHTML += `
+          <div class="p-2 rounded-xl bg-slate-50 border border-slate-100 ${!n.letta ? 'border-l-4 border-l-indigo-600 font-bold' : ''}">
+            <p>${n.testo}</p>
+            <span class="text-[9px] text-slate-400">${n.data}</span>
+          </div>
+        `;
+      });
+    }
+
+    function toggleBoxNotifiche() {
+      document.getElementById('box-notifiche-menu').classList.toggle('hidden');
+    }
+
+    async function segnaNotificheLette() {
+      notificheApp.forEach(n => {
+        if (n.agente === agenteSelezionato) n.letta = true;
+      });
+      await salvaDatiSuSupabase();
+      aggiornaBadgeNotifiche();
+    }
+
+    async function ignoraNumeroPxt(num) {
+      if (ruoloCorrente !== 'ADMIN') return;
+      const motivazione = prompt(`Inserisci la motivazione per l'annullamento/chiusura del PXT #${num}:`, "Annullato per errore / fine anno");
+      if (motivazione === null) return;
+      
+      pxtAnnullati.unshift({
+        numPxt: num,
+        motivazione: motivazione.trim() || "Nessuna motivazione specificata",
+        data: new Date().toLocaleDateString('it-IT')
+      });
+      
+      if (!pxtIgnorati.includes(num)) {
+        pxtIgnorati.push(num);
+      }
+      
+      await salvaDatiSuSupabase();
+      renderizzaPxt();
+      renderizzaTabellaPxtAnnullatiSezione();
+    }
+
+    async function ripristinaPxtAnnullato(num) {
+      if (ruoloCorrente !== 'ADMIN') return;
+      if (confirm(`Vuoi ripristinare il PXT #${num} rimuovendolo dagli annullati?`)) {
+        pxtAnnullati = pxtAnnullati.filter(x => x.numPxt !== num);
+        pxtIgnorati = pxtIgnorati.filter(x => x !== num);
+        await salvaDatiSuSupabase();
+        renderizzaPxt();
+        renderizzaTabellaPxtAnnullatiSezione();
+      }
+    }
+
+    function renderizzaTabellaPxtAnnullatiSezione() {
+      const tbody = document.getElementById('tabella-pxt-annullati-sezione');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (pxtAnnullati.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400 italic">Nessun PXT annullato in archivio.</td></tr>`;
+        return;
+      }
+      pxtAnnullati.forEach(item => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-extrabold text-rose-600">PXT #${item.numPxt}</td>
+            <td class="p-3 text-slate-500">${item.data}</td>
+            <td class="p-3 font-bold text-slate-700">${item.motivazione}</td>
+            <td class="p-3 text-right">
+              <button onclick="ripristinaPxtAnnullato(${item.numPxt})" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-bold px-3 py-1 rounded-lg text-xs">
+                <i class="fa-solid fa-rotate-left mr-1"></i> Ripristina
+              </button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    async function ripristinaTuttiPxtIgnorati() {
+      if (ruoloCorrente !== 'ADMIN') return;
+      if (confirm("Vuoi mostrare nuovamente tutti i numeri PXT che avevi nascosto con la X?")) {
+        pxtIgnorati = [];
+        await salvaDatiSuSupabase();
+        renderizzaPxt();
+      }
+    }
+
+    function renderizzaPxt() {
+      const griglia = document.getElementById('griglia-pxt');
+      const infoIgnorati = document.getElementById('info-pxt-ignorati');
+      const btnRipristina = document.getElementById('btn-ripristina-pxt');
+      if (!griglia) return;
+      griglia.innerHTML = '';
+      const nums = movimenti.filter(m => m.tipo === 'PXT').map(m => m.numPxt);
+      if (!nums.length) return;
+      const min = Math.min(...nums);
+      const max = Math.max(...nums);
+      let contatoreIgnoratiNelRange = 0;
+
+      for (let i = min; i <= max; i++) {
+        if (nums.includes(i)) {
+          griglia.innerHTML += `<span class="bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 px-2.5 py-1 rounded-lg text-xs font-bold">#${i} OK</span>`;
+        } else {
+          if (pxtIgnorati.includes(i)) {
+            contatoreIgnoratiNelRange++;
+            continue;
+          }
+          griglia.innerHTML += `
+            <span class="inline-flex items-center gap-1.5 bg-rose-500/30 border border-rose-400 text-rose-200 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-bold">
+              <span>#${i} SALTATO</span>
+              <button onclick="ignoraNumeroPxt(${i})" title="Rimuovi segnalazione (ignora questo numero)" class="w-4 h-4 rounded bg-rose-500/40 hover:bg-rose-500 text-white flex items-center justify-center text-[10px] leading-none transition-colors cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </span>`;
+        }
+      }
+
+      if (infoIgnorati && btnRipristina) {
+        if (contatoreIgnoratiNelRange > 0) {
+          infoIgnorati.innerText = `${contatoreIgnoratiNelRange} segnalazioni nascoste`;
+          infoIgnorati.classList.remove('hidden');
+          btnRipristina.classList.remove('hidden');
+        } else {
+          infoIgnorati.classList.add('hidden');
+          btnRipristina.classList.add('hidden');
+        }
+      }
+    }
+
+    async function segnaIncassato(id) {
+      const m = movimenti.find(x => x.id === id);
+      if (m) { m.stato = 'INCASSATO_RAP'; await salvaDatiSuSupabase(); renderizzaTabella(); }
+    }
+
+    async function segnaRicevuto(id) {
+      if (ruoloCorrente !== 'ADMIN') return;
+      const m = movimenti.find(x => x.id === id);
+      if (m) { m.stato = 'RICEVUTO_ADMIN'; await salvaDatiSuSupabase(); renderizzaTabella(); }
+    }
+
+    async function tornaIndietroStato(id) {
+      const m = movimenti.find(x => x.id === id);
+      if (m) {
+        if (m.stato === 'RICEVUTO_ADMIN') {
+          if (ruoloCorrente !== 'ADMIN') return;
+          m.stato = 'INVIATO_SEDE';
+        } else if (m.stato === 'INVIATO_SEDE') {
+          if (ruoloCorrente !== 'ADMIN') return;
+          m.stato = 'INCASSATO_RAP';
+        } else if (m.stato === 'INCASSATO_RAP') {
+          m.stato = 'IN_ATTESA';
+        }
+        await salvaDatiSuSupabase();
+        renderizzaTabella();
+      }
+    }
+
+    function resetFiltri() {
+      const filtroRapp = document.getElementById('filtro-rappresentante');
+      if (filtroRapp) filtroRapp.value = 'TUTTI';
+      document.getElementById('filtro-cliente').value = 'TUTTI';
+      document.getElementById('filtro-stato').value = 'TUTTI';
+      document.getElementById('filtro-testo').value = '';
+      renderizzaTabella();
+    }
+
+    function apriModalitaDistinta() {
+      modalitaDistintaAttiva = true;
+      document.getElementById('pannello-modalita-distinta').classList.remove('hidden');
+      renderizzaTabella();
+    }
+
+    function chiudiModalitaDistinta() {
+      modalitaDistintaAttiva = false;
+      document.getElementById('pannello-modalita-distinta').classList.add('hidden');
+      renderizzaTabella();
+    }
+
+    function calcolaTotaliDistintaSelezionata() {
+      const checkboxes = document.querySelectorAll('.check-distinta:checked');
+      let totIncassato = 0;
+      let totProvv = 0;
+
+      checkboxes.forEach(chk => {
+        const id = parseInt(chk.value);
+        const m = movimenti.find(x => x.id === id);
+        if (m) {
+          const { importoEffettivo, provvigioneEffettiva } = getValoriRiga(m);
+          totIncassato += importoEffettivo;
+          totProvv += provvigioneEffettiva;
+        }
+      });
+
+      document.getElementById('distinta-tot-incassato').innerText = formattaEuro(totIncassato);
+      document.getElementById('distinta-tot-provv').innerText = formattaEuro(totProvv);
+      document.getElementById('distinta-netto-azienda').innerText = formattaEuro(totIncassato - totProvv);
+    }
+
+    async function generaDistintaProvvisoria() {
+      const checkboxes = document.querySelectorAll('.check-distinta:checked');
+      if (checkboxes.length === 0) { alert("Seleziona almeno un documento."); return; }
+
+      let movimentiSelezionati = [];
+      checkboxes.forEach(chk => {
+        const m = movimenti.find(x => x.id === parseInt(chk.value));
+        if (m) movimentiSelezionati.push(m);
+      });
+
+      stampaHtmlDistinta(movimentiSelezionati, 'DISTINTA PROVVISORIA DI INCASSO');
+    }
+
+    async function chiudiEStampaDistintaUfficiale() {
+      const checkboxes = document.querySelectorAll('.check-distinta:checked');
+      if (checkboxes.length === 0) { alert("Seleziona almeno un documento da inserire in distinta."); return; }
+
+      if (!confirm("Vuoi inviare la distinta ufficiale in Sede? I documenti selezionati diventeranno BLU.")) return;
+
+      let movimentiSelezionati = [];
+      checkboxes.forEach(chk => {
+        const m = movimenti.find(x => x.id === parseInt(chk.value));
+        if (m) {
+          m.stato = 'INVIATO_SEDE';
+          movimentiSelezionati.push(m);
+        }
+      });
+
+      const idDistinta = 'DIST-' + Date.now();
+      let totIncassato = 0, totProvv = 0;
+
+      movimentiSelezionati.forEach(m => {
+        const { importoEffettivo, provvigioneEffettiva } = getValoriRiga(m);
+        totIncassato += importoEffettivo;
+        totProvv += provvigioneEffettiva;
+      });
+
+      const nuovaDistinta = { id: idDistinta, agente: agenteSelezionato, data: new Date().toLocaleDateString('it-IT'), movimenti: [...movimentiSelezionati], totale: totIncassato, provvigioni: totProvv };
+
+      archivioDistinte.unshift(nuovaDistinta);
+      distintePendenti.push(nuovaDistinta);
+
+      await salvaDatiSuSupabase();
+      chiudiModalitaDistinta();
+      renderizzaTabella();
+      stampaHtmlDistinta(movimentiSelezionati, 'DISTINTA UFFICIALE DI CHIUSURA INCASSI (BLU)');
+    }
+
+    function stampaHtmlDistinta(listaMovimenti, titoloDistinta) {
+      let righeHtml = '', totImporto = 0, totProvv = 0;
+      listaMovimenti.forEach(m => {
+        const { importoEffettivo, provvigioneEffettiva, percEffettiva } = getValoriRiga(m);
+        totImporto += importoEffettivo; totProvv += provvigioneEffettiva;
+        righeHtml += `
+          <tr style="border-bottom: 1px solid #e2e8f0;">
+            <td style="padding: 10px; font-weight: bold;">${m.tipo} #${m.numPxt}</td>
+            <td style="padding: 10px; color: #64748b;">${m.data}</td>
+            <td style="padding: 10px; font-weight: bold;">${m.cliente}</td>
+            <td style="padding: 10px; text-align: right; font-weight: bold;">${formattaEuro(importoEffettivo)}</td>
+            <td style="padding: 10px; text-align: center;">${percEffettiva}%</td>
+            <td style="padding: 10px; text-align: right; font-weight: bold; color: #0284c7;">${formattaEuro(provvigioneEffettiva)}</td>
+          </tr>
+        `;
+      });
+
+      const areaRender = document.getElementById('pdf-render-area');
+      areaRender.style.display = 'block';
+      areaRender.innerHTML = `
+        <div style="font-family: 'Plus Jakarta Sans', sans-serif; padding: 16px; color: #1e293b; background: #ffffff; width: 100%; max-width: 190mm; margin: 0 auto; box-sizing: border-box;">
+          <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 18px;">
+            <div>
+              <h1 style="margin: 0; font-size: 20px; font-weight: 900; color: #0f172a;">DISTINTA DI INCASSO</h1>
+              <p style="margin: 3px 0 0; font-size: 11px; color: #0284c7; font-weight: bold;">${titoloDistinta}</p>
+            </div>
+            <div style="text-align: right;">
+              <p style="margin: 0; font-size: 10px; color: #64748b;">Data emissione: ${new Date().toLocaleDateString('it-IT')}</p>
+            </div>
+          </div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 20px;">
+            <thead>
+              <tr style="background: #f8fafc; color: #64748b; font-weight: 800; border-bottom: 2px solid #cbd5e1;">
+                <th style="padding: 10px; text-align: left;">Doc</th>
+                <th style="padding: 10px; text-align: left;">Data</th>
+                <th style="padding: 10px; text-align: left;">Cliente</th>
+                <th style="padding: 10px; text-align: right;">Importo</th>
+                <th style="padding: 10px; text-align: center;">% Provv.</th>
+                <th style="padding: 10px; text-align: right;">Provvigione</th>
+              </tr>
+            </thead>
+            <tbody>${righeHtml}</tbody>
+          </table>
+          <div style="display: flex; justify-content: flex-end;">
+            <div style="background: #f1f5f9; padding: 15px; border-radius: 12px; width: 300px; border: 1px solid #cbd5e1;">
+              <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px;">
+                <span>Totale Incassato:</span><strong>${formattaEuro(totImporto)}</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; color: #0284c7; margin-bottom: 5px;">
+                <span>Provvigioni Trattenute:</span><strong>-${formattaEuro(totProvv)}</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px; color: #059669; font-weight: bold; border-top: 1px solid #cbd5e1; padding-top: 5px;">
+                <span>NETTO DA CONSEGNARE:</span><span>${formattaEuro(totImporto - totProvv)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      window.print();
+      areaRender.style.display = 'none';
+      areaRender.innerHTML = '';
+    }
+
+    async function approvaDistintaAdmin(idDistinta) {
+      if (ruoloCorrente !== 'ADMIN') return;
+      if (confirm("Vuoi confermare e approvare questa distinta? I documenti diventeranno VERDI.")) {
+        const distinta = distintePendenti.find(d => d.id === idDistinta);
+        if (distinta) {
+          distinta.movimenti.forEach(mCorr => {
+            const mReal = movimenti.find(x => x.id === mCorr.id);
+            if (mReal) mReal.stato = 'RICEVUTO_ADMIN';
+          });
+          distintePendenti = distintePendenti.filter(d => d.id !== idDistinta);
+          await salvaDatiSuSupabase();
+          renderizzaTabella();
+          alert("Distinta approvata con successo! Documenti aggiornati a Verde.");
+        }
+      }
+    }
+
+    function renderizzaDistintePendentiAdmin() {
+      const container = document.getElementById('lista-distinte-pendenti');
+      const boxAdmin = document.getElementById('pannello-distinte-admin');
+      if (!container || !boxAdmin) return;
+      container.innerHTML = '';
+      if (ruoloCorrente !== 'ADMIN' || distintePendenti.length === 0) { boxAdmin.classList.add('hidden'); return; }
+
+      boxAdmin.classList.remove('hidden');
+      distintePendenti.forEach(d => {
+        container.innerHTML += `<div class="bg-slate-800 border border-slate-700 p-3 rounded-2xl flex items-center justify-between gap-4 text-xs"><div><strong class="text-blue-400">${d.agente}</strong> — Distinta Blu <code>${d.id} (${formattaEuro(d.totale)})</code></div><button onclick="approvaDistintaAdmin('${d.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-xl"><i class="fa-solid fa-check mr-1"></i> Conferma Verde (Admin)</button></div>`;
+      });
+    }
+
+    function renderizzaTabella() {
+      const fRapp = document.getElementById('filtro-rappresentante') ? document.getElementById('filtro-rappresentante').value : 'TUTTI';
+      const fCli = document.getElementById('filtro-cliente').value;
+      const fStato = document.getElementById('filtro-stato').value;
+      const fTesto = document.getElementById('filtro-testo').value.toLowerCase();
+      const tbody = document.getElementById('tabella-incassi');
+      const thCheck = document.getElementById('th-check-distinta');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (modalitaDistintaAttiva) thCheck.classList.remove('hidden');
+      else thCheck.classList.add('hidden');
+
+      let movimentiFiltrati = [...movimenti];
+
+      if (ruoloCorrente === 'RAPPRESENTANTE') {
+        movimentiFiltrati = movimentiFiltrati.filter(m => m.rappresentante === agenteSelezionato);
+        document.getElementById('th-rappresentante-col').style.display = 'none';
+        document.getElementById('tabella-titolo').innerText = `Scheda Contabile — Portafoglio ${agenteSelezionato}`;
+      } else {
+        document.getElementById('th-rappresentante-col').style.display = 'table-cell';
+        document.getElementById('tabella-titolo').innerText = 'Controllo Sede Centrale — Tutti i Movimenti Agenti';
+        if (fRapp !== 'TUTTI') movimentiFiltrati = movimentiFiltrati.filter(m => m.rappresentante === fRapp);
+      }
+
+      let totGiallo = 0, totVerde = 0, provvVerdi = 0, provvGialle = 0, provvAttesa = 0;
+      movimentiFiltrati.forEach(m => {
+        const { importoEffettivo, provvigioneEffettiva } = getValoriRiga(m);
+        if (m.stato === 'INCASSATO_RAP' || m.stato === 'INVIATO_SEDE') { totGiallo += importoEffettivo; provvGialle += provvigioneEffettiva; }
+        else if (m.stato === 'RICEVUTO_ADMIN') { totVerde += importoEffettivo; provvVerdi += provvigioneEffettiva; }
+        else if (m.stato === 'IN_ATTESA') { provvAttesa += provvigioneEffettiva; }
+      });
+
+      document.getElementById('banner-giallo').innerText = formattaEuro(totGiallo);
+      document.getElementById('banner-verde').innerText = formattaEuro(totVerde);
+      document.getElementById('banner-provvigioni').innerText = formattaEuro(provvVerdi + provvGialle + provvAttesa);
+      document.getElementById('provv-verdi').innerText = formattaEuro(provvVerdi);
+      document.getElementById('provv-gialle').innerText = formattaEuro(provvGialle);
+      document.getElementById('provv-attesa').innerText = formattaEuro(provvAttesa);
+
+      const listaFinale = movimentiFiltrati.filter(m => (fCli === 'TUTTI' || m.cliente === fCli) && (fStato === 'TUTTI' || m.stato === fStato) && (String(m.numPxt).includes(fTesto) || m.cliente.toLowerCase().includes(fTesto)));
+      document.getElementById('contatore-righe').innerText = `${listaFinale.length} movimenti`;
+
+      listaFinale.forEach(m => {
+        const { importoEffettivo, provvigioneEffettiva, percEffettiva } = getValoriRiga(m);
+        const isNegativo = m.tipo === 'NC' || m.tipo === 'RESO' || importoEffettivo < 0;
+        let azioneHtml = '', checkboxHtml = '', classeRiga = 'hover:bg-slate-50';
+
+        if (modalitaDistintaAttiva && m.stato === 'INCASSATO_RAP') {
+          checkboxHtml = `<td class="p-4"><input type="checkbox" value="${m.id}" onchange="calcolaTotaliDistintaSelezionata()" class="check-distinta w-4 h-4 accent-cyan-600 cursor-pointer"></td>`;
+        } else if (modalitaDistintaAttiva) {
+          checkboxHtml = `<td class="p-4 text-slate-300">-</td>`;
+        }
+
+        if (m.stato === 'IN_ATTESA') {
+          azioneHtml = `<button onclick="segnaIncassato(${m.id})" class="bg-white hover:bg-rose-50 text-rose-600 border border-rose-300 font-extrabold px-2.5 py-1 rounded-lg text-[10px] shadow-xs inline-flex items-center gap-1 cursor-pointer transition-colors"><i class="fa-solid fa-circle-exclamation text-rose-600"></i> Da Incassare</button>`;
+        } else if (m.stato === 'INCASSATO_RAP') {
+          classeRiga = 'bg-amber-50/70';
+          azioneHtml = `<span ondblclick="tornaIndietroStato(${m.id})" class="text-amber-800 font-extrabold bg-amber-100 px-2 py-1 rounded cursor-pointer border border-amber-300" title="Doppio click per tornare bianco">Incassato (Giallo) 🔄</span>`;
+        } else if (m.stato === 'INVIATO_SEDE') {
+          classeRiga = 'bg-blue-50/80';
+          azioneHtml = `<span ondblclick="tornaIndietroStato(${m.id})" class="text-blue-700 font-extrabold bg-blue-100 px-2 py-1 rounded cursor-pointer border border-blue-300" title="Doppio click per tornare giallo">Inviato Sede (Blu) 🔄</span>`;
+        } else {
+          classeRiga = 'bg-emerald-50/60';
+          azioneHtml = `<span ondblclick="tornaIndietroStato(${m.id})" class="text-emerald-700 font-extrabold bg-emerald-100 px-2 py-1 rounded cursor-pointer border border-emerald-300" title="Doppio click per tornare blu">Confermato Sede (Verde) 🔄</span>`;
+        }
+
+        if (ruoloCorrente === 'ADMIN') {
+          azioneHtml += ` <button onclick="eliminaMovimento(${m.id})" class="text-rose-500 hover:text-rose-700 p-1" title="Elimina movimento"><i class="fa-solid fa-trash-can text-xs"></i></button>`;
+        }
+
+        let badgeDocClass = 'bg-indigo-50 text-indigo-700';
+        if (m.tipo === 'RESO') badgeDocClass = 'bg-rose-50 text-rose-700 border border-rose-200';
+        else if (m.tipo === 'NC') badgeDocClass = 'bg-amber-50 text-amber-800 border border-amber-200';
+        else if (m.tipo === 'FTT') badgeDocClass = 'bg-slate-100 text-slate-700';
+
+        let tr = document.createElement('tr');
+        tr.className = `transition-colors ${classeRiga}`;
+        tr.innerHTML = `
+          ${modalitaDistintaAttiva ? checkboxHtml : ''}
+          <td class="p-4 font-bold"><span class="${badgeDocClass} px-2 py-0.5 rounded">${m.tipo} #${m.numPxt}</span></td>
+          ${ruoloCorrente === 'ADMIN' ? `<td class="p-4 font-bold text-slate-700">${m.rappresentante}</td>` : ''}
+          <td class="p-4 text-slate-500">${m.data}</td>
+          <td class="p-4 font-extrabold text-slate-900">${m.cliente}</td>
+          <td class="p-4 font-extrabold ${isNegativo ? 'text-rose-600' : ''}">${formattaEuro(importoEffettivo)}</td>
+          <td class="p-4 text-center font-bold ${percEffettiva === 0 ? 'text-slate-400' : 'text-slate-600'}">${percEffettiva}%</td>
+          <td class="p-4 text-right font-extrabold ${provvigioneEffettiva < 0 ? 'text-rose-600' : (provvigioneEffettiva === 0 ? 'text-slate-400' : 'text-indigo-600')}">${formattaEuro(provvigioneEffettiva)}</td>
+          <td class="p-4 text-right space-x-1">${azioneHtml}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      if (ruoloCorrente === 'ADMIN') { renderizzaPxt(); renderizzaDistintePendentiAdmin(); }
+    }
+
+    function generaPdfEstrattoCliente() {
+      const clienteSelezionato = document.getElementById('select-cliente-pdf').value;
+      if (!clienteSelezionato) return alert("Seleziona un cliente.");
+      eseguiStampaEstratto(clienteSelezionato);
+    }
+
+    function generaPdfEstrattoClienteSpeciale() {
+      const clienteSelezionato = document.getElementById('select-estratto-conto-speciale').value;
+      if (!clienteSelezionato) return alert("Seleziona un cliente.");
+      eseguiStampaEstratto(clienteSelezionato);
+    }
+
+    function eseguiStampaEstratto(clienteSelezionato) {
+      const movimentiCliente = movimenti.filter(m => m.cliente === clienteSelezionato);
+      let righeHtml = '', totaleMovimenti = 0;
+      movimentiCliente.forEach(m => {
+        const { importoEffettivo } = getValoriRiga(m);
+        totaleMovimenti += importoEffettivo;
+        let statoLabel = 'Da Saldare';
+        if (m.stato === 'INCASSATO_RAP' || m.stato === 'INVIATO_SEDE') statoLabel = 'Incassato';
+        else if (m.stato === 'RICEVUTO_ADMIN') statoLabel = 'Saldato / Chiuso';
+
+        righeHtml += `
+          <tr style="border-bottom: 1px solid #e2e8f0;">
+            <td style="padding: 10px; font-weight: bold; color: #0f172a;">${m.tipo} #${m.numPxt}</td>
+            <td style="padding: 10px; color: #475569;">${m.data}</td>
+            <td style="padding: 10px; text-align: right; font-weight: bold;">${formattaEuro(importoEffettivo)}</td>
+            <td style="padding: 10px; text-align: right; font-weight: bold; color: #dc2626;">${statoLabel}</td>
+          </tr>
+        `;
+      });
+      const areaRender = document.getElementById('pdf-render-area');
+      areaRender.style.display = 'block';
+      areaRender.innerHTML = `
+        <div style="font-family: 'Plus Jakarta Sans', sans-serif; padding: 16px; color: #1e293b; background: #ffffff; width: 100%; max-width: 190mm; margin: 0 auto; box-sizing: border-box;">
+          <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #4f46e5; padding-bottom: 12px; margin-bottom: 18px;">
+            <div>
+              <h1 style="margin: 0; font-size: 20px; color: #0f172a; font-weight: 900;">ESTRATTO CONTO CLIENTE</h1>
+              <p style="margin: 4px 0 0; font-size: 12px; color: #4f46e5; text-transform: uppercase; font-weight: bold;">Cliente: ${clienteSelezionato}</p>
+            </div>
+            <div style="text-align: right;">
+              <p style="margin: 0; font-size: 10px; color: #64748b;">Situazione al:</p>
+              <p style="margin: 2px 0 0; font-size: 12px; font-weight: 800; color: #0f172a;">${new Date().toLocaleDateString('it-IT')} - ${new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'})}</p>
+            </div>
+          </div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 20px;">
+            <thead>
+              <tr style="background: #f8fafc; color: #475569; text-transform: uppercase; font-weight: 800; border-bottom: 2px solid #cbd5e1;">
+                <th style="padding: 10px; text-align: left;">Documento</th>
+                <th style="padding: 10px; text-align: left;">Data</th>
+                <th style="padding: 10px; text-align: right;">Importo</th>
+                <th style="padding: 10px; text-align: right;">Stato Pagamento</th>
+              </tr>
+            </thead>
+            <tbody>${righeHtml}</tbody>
+          </table>
+          <div style="display: flex; justify-content: flex-end;">
+            <div style="background: #f8fafc; padding: 12px 16px; border-radius: 12px; width: 280px; border: 1px solid #cbd5e1;">
+              <div style="display: flex; justify-content: space-between; font-size: 13px; color: #0f172a; font-weight: 900;">
+                <span>Totale Documenti Emessi:</span>
+                <span>${formattaEuro(totaleMovimenti)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      window.print();
+      areaRender.style.display = 'none';
+      areaRender.innerHTML = '';
+    }
+
+    window.onload = async function() {
+      const inputData = document.getElementById('nuovo-data');
+      if (inputData) {
+        inputData.value = new Date().toLocaleDateString('it-IT');
+      }
+
+      document.getElementById('contenitore-app').classList.add('hidden');
+      document.getElementById('schermata-login').classList.remove('hidden');
+
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session && session.user) {
+        try {
+          await avviaSessioneUtente(session.user);
+        } catch (_) {
+          document.getElementById('contenitore-app').classList.add('hidden');
+          document.getElementById('schermata-login').classList.remove('hidden');
+        }
+      }
+    };
+  </script>
+</body>
+</html>
