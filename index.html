@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Incassi Rappresentanti</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script>tailwind.config={theme:{extend:{fontFamily:{sans:['Plus Jakarta Sans','sans-serif']}}}}</script>
+<style type="text/tailwindcss">
+@layer components{
+ .bt{@apply px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40 cursor-pointer}
+ .bs{@apply px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-indigo-700 border border-indigo-300 hover:bg-indigo-50 cursor-pointer}
+ .br{@apply px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-rose-600 border border-rose-300 hover:bg-rose-50 cursor-pointer}
+ .inp{@apply p-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500}
+ .cd{@apply bg-white border border-slate-200 rounded-3xl shadow-sm p-5}
+ .lb{@apply block text-[10px] font-extrabold text-slate-500 uppercase mb-1}
+ th{@apply p-3 text-left text-[11px] uppercase font-extrabold text-slate-500 bg-slate-50 border-b border-slate-200 whitespace-nowrap}
+ td{@apply p-3 border-b border-slate-100 font-medium text-slate-800 whitespace-nowrap text-xs}
+ .nv{@apply w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-slate-300 hover:bg-slate-800 hover:text-white text-left font-medium text-sm cursor-pointer}
+ .nv.on{@apply bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-600/30}
+}
+#pr{display:none}
+@media print{aside,header,.np,#msg{display:none!important}body,main{background:#fff!important}.cd{border:0;box-shadow:none;padding:0}body.pr #app{display:none!important}body.pr #pr{display:block}}
+</style>
+</head>
+<body class="bg-slate-900 text-slate-800 font-sans antialiased">
+
+<div id="login" class="fixed inset-0 bg-slate-950 z-50 flex items-center justify-center p-4">
+ <form id="lf" class="bg-slate-900 border border-slate-800 p-8 rounded-3xl shadow-2xl max-w-md w-full space-y-4">
+  <div class="w-16 h-16 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-3xl mx-auto flex items-center justify-center text-white text-2xl font-black">FC</div>
+  <h1 class="text-xl font-black text-white text-center">First Class B2B</h1>
+  <p class="text-xs text-slate-400 text-center">Accedi con email e password del tuo account</p>
+  <input id="em" type="email" required autocomplete="username" placeholder="Email" class="w-full p-3.5 rounded-2xl bg-slate-800 text-white text-xs font-bold border border-slate-700 outline-none focus:border-indigo-500">
+  <input id="pw" type="password" required autocomplete="current-password" placeholder="Password" class="w-full p-3.5 rounded-2xl bg-slate-800 text-white text-xs font-bold border border-slate-700 outline-none focus:border-indigo-500">
+  <p id="le" class="hidden text-xs font-bold text-rose-400 bg-rose-950/50 border border-rose-800/60 p-3 rounded-xl"></p>
+  <button id="lb" class="w-full p-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs"><i class="fa-solid fa-right-to-bracket mr-2"></i>Accedi al portale</button>
+ </form>
+</div>
+
+<div id="app" class="hidden min-h-screen">
+ <aside class="w-full md:w-64 shrink-0 bg-slate-900 text-slate-300 p-4 flex flex-col justify-between md:min-h-screen border-r border-slate-800">
+  <div>
+   <div class="flex items-center gap-3 px-3 py-4 border-b border-slate-800">
+    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white font-black text-xl">FC</div>
+    <div><h1 class="font-black text-white leading-tight">First Class</h1><p id="rl" class="text-[11px] text-indigo-400 font-bold"></p></div>
+   </div>
+   <nav class="mt-6 space-y-2">
+    <button class="nv on" data-s="incassi"><i class="fa-solid fa-wallet w-5 text-center text-xs"></i>Incassi e contabilità</button>
+    <button class="nv" data-s="storico"><i class="fa-solid fa-clock-rotate-left w-5 text-center text-xs text-amber-400"></i>Estratto conto storico</button>
+    <button class="nv" data-s="distinte"><i class="fa-solid fa-file-invoice-dollar w-5 text-center text-xs"></i>Distinte</button>
+    <button class="nv" data-s="clienti"><i class="fa-solid fa-users w-5 text-center text-xs"></i>Clienti</button>
+    <button class="nv adm hidden" data-s="agenti"><i class="fa-solid fa-user-tie w-5 text-center text-xs"></i>Rappresentanti</button>
+   </nav>
+  </div>
+  <button id="esci" class="mt-6 w-full px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-900/40 text-rose-300 text-xs font-bold"><i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>Esci</button>
+ </aside>
+
+ <main class="flex-1 min-w-0 bg-slate-100">
+  <header class="bg-white border-b border-slate-200 px-8 py-4 flex items-center justify-between sticky top-0 z-20">
+   <span id="tt" class="font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full text-xs border border-indigo-100"></span>
+   <div class="flex items-center gap-4">
+    <div class="relative agn hidden">
+     <button id="bell" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 relative"><i class="fa-solid fa-bell text-sm"></i><span id="bdg" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center"></span></button>
+     <div id="nb" class="hidden absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-4 space-y-2">
+      <div class="flex justify-between border-b pb-2"><b class="text-xs">Avvisi dalla Sede</b><button data-a="n-lette" class="text-[10px] font-bold text-indigo-600">Segna come lette</button></div>
+      <div id="nl" class="space-y-2 max-h-60 overflow-y-auto text-xs"></div>
+     </div>
+    </div>
+    <div class="text-right"><p id="ur" class="text-[10px] font-bold text-indigo-500"></p><p id="un" class="text-sm font-extrabold text-slate-900"></p></div>
+   </div>
+  </header>
+
+  <div class="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
+
+  <section id="s-incassi" class="space-y-6">
+   <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-3xl shadow-lg flex flex-wrap items-center justify-between gap-4">
+    <div><p class="text-xs text-indigo-300 font-bold">Incassi e provvigioni</p><h2 id="bn" class="text-2xl font-black"></h2>
+     <p class="text-xs text-slate-300 mt-1">Bianco da incassare, giallo incassato, blu in distinta, verde confermato dalla Sede.</p></div>
+    <div id="bx" class="flex flex-wrap gap-2"></div>
+   </div>
+
+   <div id="regbox" class="cd np adm hidden">
+    <h3 class="text-sm font-black mb-3">Registra documento</h3>
+    <div class="grid grid-cols-2 md:grid-cols-7 gap-3 items-end">
+     <div class="col-span-2"><label class="lb">Cliente</label><select id="r-cli" class="inp w-full"></select></div>
+     <div><label class="lb">Tipo</label><select id="r-tipo" class="inp w-full"><option>PXT</option><option>RESO</option><option>FTT</option><option>NC</option></select></div>
+     <div><label class="lb">Numero (vuoto = auto)</label><input id="r-num" type="number" min="1" class="inp w-full"></div>
+     <div><label class="lb">Data</label><input id="r-data" type="date" class="inp w-full"></div>
+     <div><label class="lb">Importo €</label><input id="r-imp" type="number" step="0.01" min="0.01" class="inp w-full"></div>
+     <button id="r-ok" class="bt">Registra</button>
+    </div>
+    <input id="r-nota" placeholder="Nota (facoltativa)" class="inp w-full mt-3">
+   </div>
+
+   <div class="cd np grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+    <div><label class="lb">Cliente</label><select id="fi-cli" class="inp w-full"></select></div>
+    <div><label class="lb">Stato</label><select id="fi-st" class="inp w-full"></select></div>
+    <div class="adm hidden"><label class="lb">Agente</label><select id="fi-ag" class="inp w-full"></select></div>
+    <button id="fi-reset" class="bs">Mostra tutto</button>
+   </div>
+
+   <div class="cd">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 np">
+     <span id="ncont" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full"></span>
+     <div class="flex gap-2"><button id="b-dist" class="bt" disabled>Crea distinta</button><button id="b-pv" class="bt adm hidden" disabled>Segna provvigioni pagate</button></div>
+    </div>
+    <div class="overflow-x-auto"><table class="w-full"><thead id="ti-h"></thead><tbody id="ti-b"></tbody></table></div>
+   </div>
+  </section>
+
+  <section id="s-storico" class="hidden space-y-6">
+   <div class="cd space-y-4">
+    <div class="np"><h2 class="text-lg font-black">Estratto conto storico per cliente</h2>
+     <p class="text-xs text-slate-500">Ogni documento con data di incasso (IC), distinta, conferma della Sede e pagamento della provvigione (PV). Scegli il cliente e il periodo.</p></div>
+    <div class="np grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
+     <div><label class="lb">Cliente</label><select id="st-cli" class="inp w-full"></select></div>
+     <div><label class="lb">Documenti dal</label><input id="st-da" type="date" class="inp w-full"></div>
+     <div><label class="lb">al</label><input id="st-a" type="date" class="inp w-full"></div>
+     <button id="st-stampa" class="bt"><i class="fa-solid fa-print mr-1"></i>Stampa</button>
+     <button id="st-csv" class="bs">Esporta CSV</button>
+    </div>
+    <div id="st-head" class="text-sm font-bold"></div>
+    <div id="st-t" class="flex flex-wrap gap-2"></div>
+    <div class="overflow-x-auto"><table class="w-full"><thead id="ts-h"></thead><tbody id="ts-b"></tbody></table></div>
+   </div>
+  </section>
+
+  <section id="s-distinte" class="hidden space-y-6">
+   <div class="cd">
+    <h2 class="text-lg font-black mb-3">Distinte</h2>
+    <div class="overflow-x-auto"><table class="w-full"><thead><tr><th>N.</th><th>Agente</th><th>Inviata il</th><th class="text-right">Totale €</th><th class="text-right">Provvigioni €</th><th>Stato</th><th></th></tr></thead><tbody id="td-b"></tbody></table></div>
+   </div>
+  </section>
+
+  <section id="s-clienti" class="hidden space-y-6">
+   <div id="cbox" class="cd np adm hidden">
+    <h3 class="text-sm font-black mb-3">Aggiungi cliente</h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+     <div><label class="lb">Ragione sociale</label><input id="c-nome" class="inp w-full"></div>
+     <div><label class="lb">Rappresentante</label><select id="c-ag" class="inp w-full"></select></div>
+     <div><label class="lb">Provvigione %</label><input id="c-perc" type="number" step="0.5" value="10" class="inp w-full"></div>
+     <button id="c-ok" class="bt">Salva cliente</button>
+    </div>
+   </div>
+   <div class="cd"><h2 class="text-lg font-black mb-3">Anagrafica clienti</h2>
+    <div class="overflow-x-auto"><table class="w-full"><thead><tr><th>Ragione sociale</th><th>Rappresentante</th><th class="text-center">Provv. %</th><th>Stato</th><th></th></tr></thead><tbody id="tc-b"></tbody></table></div></div>
+  </section>
+
+  <section id="s-agenti" class="hidden space-y-6">
+   <div class="cd np">
+    <h3 class="text-sm font-black mb-1">Aggiungi rappresentante</h3>
+    <p class="text-xs text-slate-500 mb-3">Dopo averlo creato, crea il suo accesso in Supabase (Authentication, Users) e collegalo con la funzione admin_collega_utente.</p>
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-3 items-end">
+     <div><label class="lb">Nome e cognome</label><input id="a-nome" class="inp w-full"></div>
+     <div><label class="lb">Zona</label><input id="a-zona" class="inp w-full"></div>
+     <button id="a-ok" class="bt">Salva rappresentante</button>
+    </div>
+   </div>
+   <div id="ag-c" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+  </section>
+
+  </div>
+ </main>
+</div>
+<div id="pr"></div>
+<div id="msg" class="hidden fixed right-4 bottom-4 max-w-sm px-4 py-3 rounded-xl text-white text-sm font-bold z-50"></div>
+
+<script>
+const SB=supabase.createClient('https://zuephexvmkcbgjcuoauw.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp1ZXBoZXh2bWtjYmdqY3VvYXV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4NjUwNTMsImV4cCI6MjExMDQ0MTA1M30.U_txo1St405mz3Th9CfISS8ogaJy1IvoBZTl3etFhnA');
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=c=>(c/100).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+const dt=d=>d?String(d).slice(0,10).split('-').reverse().join('/'):'';
+const oggi=()=>new Date().toISOString().slice(0,10);
+const isoDa=s=>{s=(s||'').trim();const m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:(/^\d{4}-\d{2}-\d{2}$/.test(s)?s:null)};
+const STATI=['DA INCASSARE','INCASSATO - DA CONSEGNARE IN SEDE','INCASSATO - NON RICEVUTO DALLA SEDE','RICEVUTO - PROVVIGIONE DA PAGARE','SALDATO','ANNULLATO'];
+const NAV={incassi:'Incassi e contabilità',storico:'Estratto conto storico',distinte:'Distinte',clienti:'Clienti',agenti:'Rappresentanti'};
+const CL={IN_ATTESA:'',INCASSATO_RAP:'bg-amber-50',INVIATO_SEDE:'bg-blue-50',RICEVUTO_ADMIN:'bg-emerald-50'};
+let me=null,rows=[],dist=[],cli=[],agt=[],nt=[],vista=[];
+const adm=()=>me&&me.ruolo==='admin';
+
+function msg(t,e){const m=$('#msg');m.textContent=t;m.className='fixed right-4 bottom-4 max-w-sm px-4 py-3 rounded-xl text-white text-sm font-bold z-50 '+(e?'bg-rose-600':'bg-slate-800');clearTimeout(msg.t);msg.t=setTimeout(()=>m.classList.add('hidden'),e?7000:3000)}
+async function rpc(n,a){const r=await SB.rpc(n,a);if(r.error){msg(r.error.message,true);return false}return true}
+function mostra(on){$('#login').classList.toggle('hidden',on);$('#app').classList.toggle('hidden',!on);$('#app').classList.toggle('md:flex',on)}
+
+$('#lf').onsubmit=async e=>{e.preventDefault();const b=$('#lb');b.disabled=true;$('#le').classList.add('hidden');
+ const r=await SB.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});b.disabled=false;
+ if(r.error){$('#le').textContent='Email o password non validi.';$('#le').classList.remove('hidden');return}
+ avvia()};
+async function avvia(){
+ const s=(await SB.auth.getSession()).data.session;if(!s){mostra(false);return}
+ const p=await SB.from('profilo').select('ruolo,nome,agente_id').eq('user_id',s.user.id).maybeSingle();
+ if(p.error||!p.data){await SB.auth.signOut();$('#le').textContent='Utente non abilitato: contatta la Sede.';$('#le').classList.remove('hidden');mostra(false);return}
+ me=p.data;mostra(true);
+ $$('.adm').forEach(x=>x.classList.toggle('hidden',!adm()));$$('.agn').forEach(x=>x.classList.toggle('hidden',adm()));
+ $('#rl').textContent=adm()?'PORTALE SEDE':'PORTALE AGENTE';$('#ur').textContent=adm()?'Amministratore Sede':'Rappresentante';$('#un').textContent=me.nome||'';
+ $('#r-data').value=oggi();vai('incassi');carica()}
+$('#esci').onclick=async()=>{await SB.auth.signOut();me=null;$('#pw').value='';mostra(false)};
+
+function vai(s){$$('section').forEach(x=>x.classList.add('hidden'));$('#s-'+s).classList.remove('hidden');$$('.nv').forEach(n=>n.classList.toggle('on',n.dataset.s===s));$('#tt').textContent=NAV[s]}
+$$('.nv').forEach(n=>n.onclick=()=>vai(n.dataset.s));
+
+async function carica(){
+ const q=await SB.from('v_storico_incassi').select('*').order('data_doc',{ascending:false}).order('numero',{ascending:false}).limit(3000);
+ if(q.error){msg(q.error.message,true);return}rows=q.data||[];
+ dist=(await SB.from('distinta').select('id,numero,agente_id,stato,totale_cent,provvigioni_cent,data_invio,motivo_annullo').order('numero',{ascending:false})).data||[];
+ cli=(await SB.from('cliente').select('id,nome,perc_provv,agente_id,attivo').order('nome')).data||[];
+ agt=(await SB.from('agente').select('id,nome,zona,attivo').order('nome')).data||[];
+ if(!adm())nt=(await SB.from('notifica').select('id,testo,letta,created_at').order('created_at',{ascending:false}).limit(30)).data||[];
+ disegna()}
+
+const sm=(l,f)=>l.reduce((t,r)=>t+f(r),0);
+function tot(l){const a=l.filter(r=>!r.annullato),ric=a.filter(r=>r.stato==='RICEVUTO_ADMIN');
+ return{n:a.length,doc:sm(a,r=>r.importo_cent),ic:sm(a.filter(r=>r.stato!=='IN_ATTESA'),r=>r.importo_cent),
+ giallo:sm(a.filter(r=>r.stato==='INCASSATO_RAP'||r.stato==='INVIATO_SEDE'),r=>r.importo_cent),ric:sm(ric,r=>r.importo_cent),
+ pv:sm(a.filter(r=>r.provv_pagata),r=>r.provv_cent),dap:sm(ric.filter(r=>!r.provv_pagata),r=>r.provv_cent)}}
+const box=(t,v,c)=>`<div class="rounded-2xl border px-4 py-2.5 text-right ${c}"><p class="text-[10px] font-bold">${t}</p><p class="text-lg font-black">${v}</p></div>`;
+const thead=az=>`<tr>${az?'<th></th>':''}<th>Documento</th>${adm()?'<th>Agente</th>':''}<th>Cliente</th><th>Data</th><th class="text-right">Importo €</th><th>IC incassato</th><th>Distinta</th><th>Sede</th><th class="text-right">Provv. €</th><th>PV pagata</th><th>Stato</th>${az?'<th></th>':''}</tr>`;
+const vuoto=n=>`<tr><td colspan="${n}" class="text-center text-slate-400 italic">Nessun documento con questi filtri.</td></tr>`;
+function ck(r){if(r.annullato)return'';
+ if(r.stato==='INCASSATO_RAP')return`<input type="checkbox" class="ckd" value="${r.movimento_id}" aria-label="In distinta">`;
+ if(adm()&&r.stato==='RICEVUTO_ADMIN'&&r.provv_cent!==0&&!r.provv_pagata)return`<input type="checkbox" class="ckp" value="${r.movimento_id}" aria-label="Provvigione pagata">`;return''}
+function azioni(r){if(r.annullato)return'';let a='';
+ if(r.stato==='IN_ATTESA')a=`<button class="bt" data-a="inc" data-id="${r.movimento_id}">Incassato</button>`;
+ if(r.stato==='INCASSATO_RAP')a=`<button class="bs" data-a="ann-inc" data-id="${r.movimento_id}">Annulla incasso</button>`;
+ if(adm()&&(r.stato==='IN_ATTESA'||r.stato==='INCASSATO_RAP'))a+=` <button class="br" data-a="ann-doc" data-id="${r.movimento_id}">Annulla documento</button>`;return a}
+function tr(r,az){return`<tr class="${r.annullato?'opacity-50 line-through':CL[r.stato]}">${az?`<td>${ck(r)}</td>`:''}<td><b>${esc(r.tipo)}</b> ${r.numero??''}</td>${adm()?`<td>${esc(r.agente)}</td>`:''}<td class="font-bold">${esc(r.cliente)}</td><td>${dt(r.data_doc)}</td><td class="text-right font-bold">${eur(r.importo_cent)}</td><td>${dt(r.data_incasso)}</td><td>${r.distinta_numero??''}</td><td>${dt(r.data_conferma)}</td><td class="text-right">${r.provv_cent?eur(r.provv_cent):''}</td><td>${dt(r.provv_pagata_il)}</td><td class="font-extrabold">${esc(r.stato_finale)}</td>${az?`<td>${azioni(r)}</td>`:''}</tr>`}
+function fillSel(id,l,all){const e=$(id),v=e.value;e.innerHTML=`<option value="">${all}</option>`+l.map(x=>`<option>${esc(x)}</option>`).join('');e.value=v}
+const filtInc=()=>{const c=$('#fi-cli').value,s=$('#fi-st').value,a=$('#fi-ag').value;return rows.filter(r=>(!c||r.cliente===c)&&(!s||r.stato_finale===s)&&(!a||r.agente===a))};
+const filtSt=()=>{const c=$('#st-cli').value,d=$('#st-da').value,a=$('#st-a').value;return rows.filter(r=>(!c||r.cliente===c)&&(!d||r.data_doc>=d)&&(!a||r.data_doc<=a))};
+
+function disegna(){
+ const nomi=[...new Set(rows.map(r=>r.cliente))].sort();
+ fillSel('#fi-cli',nomi,'Tutti i clienti');fillSel('#st-cli',nomi,'Tutti i clienti');fillSel('#fi-st',STATI,'Tutti gli stati');fillSel('#fi-ag',[...new Set(rows.map(r=>r.agente))].sort(),'Tutti gli agenti');
+ if(adm()){$('#r-cli').innerHTML=cli.filter(c=>c.attivo).map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('');$('#c-ag').innerHTML=agt.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join('')}
+ const nomeAg={};agt.forEach(a=>nomeAg[a.id]=a.nome);
+ const L=filtInc(),T=tot(L);
+ $('#bn').textContent=adm()?'Sede, tutti gli agenti':(me.nome||'');
+ $('#bx').innerHTML=box('Incassati, da confermare',eur(T.giallo),'bg-amber-500/20 border-amber-400/40 text-amber-100')+box('Confermati dalla Sede',eur(T.ric),'bg-emerald-500/20 border-emerald-400/40 text-emerald-100')+box('Provvigioni saldate (PV)',eur(T.pv),'bg-indigo-500/20 border-indigo-400/40 text-indigo-100')+box('Provvigioni da pagare',eur(T.dap),'bg-rose-500/20 border-rose-400/40 text-rose-100');
+ $('#ti-h').innerHTML=thead(true);$('#ti-b').innerHTML=L.map(r=>tr(r,true)).join('')||vuoto(14);$('#ncont').textContent=L.length+' documenti';contaSel();
+ vista=filtSt();const S=tot(vista),cn=$('#st-cli').value;
+ $('#st-head').textContent=(cn||'Tutti i clienti')+' | Periodo: '+(dt($('#st-da').value)||'inizio')+' - '+(dt($('#st-a').value)||'oggi');
+ $('#st-t').innerHTML=box('Documenti emessi',eur(S.doc),'bg-slate-50 border-slate-200 text-slate-800')+box('Incassato dal cliente (IC)',eur(S.ic),'bg-amber-50 border-amber-200 text-amber-900')+box('Ricevuto dalla Sede',eur(S.ric),'bg-emerald-50 border-emerald-200 text-emerald-900')+box('Provvigioni saldate (PV)',eur(S.pv),'bg-indigo-50 border-indigo-200 text-indigo-900')+box('Provvigioni da pagare',eur(S.dap),'bg-rose-50 border-rose-200 text-rose-900');
+ $('#ts-h').innerHTML=thead(false);$('#ts-b').innerHTML=vista.map(r=>tr(r,false)).join('')||vuoto(11);
+ $('#td-b').innerHTML=dist.map(d=>`<tr><td class="font-bold">${d.numero}</td><td>${esc(nomeAg[d.agente_id]||'')}</td><td>${dt(d.data_invio)}</td><td class="text-right">${eur(d.totale_cent)}</td><td class="text-right">${eur(d.provvigioni_cent)}</td><td class="font-extrabold">${d.stato==='inviata'?'In attesa di conferma':d.stato==='confermata'?'Confermata':'Respinta'+(d.motivo_annullo?': '+esc(d.motivo_annullo):'')}</td><td><button class="bs" data-a="stp" data-id="${d.numero}">Stampa</button>${adm()&&d.stato==='inviata'?` <button class="bt" data-a="conf" data-id="${d.id}">Conferma</button> <button class="br" data-a="resp" data-id="${d.id}">Respingi</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="text-center text-slate-400 italic">Nessuna distinta.</td></tr>';
+ $('#tc-b').innerHTML=cli.map(c=>`<tr><td class="font-extrabold">${esc(c.nome)}</td><td class="text-indigo-700 font-bold">${esc(nomeAg[c.agente_id]||'')}</td><td class="text-center">${c.perc_provv}%</td><td>${c.attivo?'Attivo':'Non attivo'}</td><td>${adm()?`<button class="bs" data-a="c-pct" data-id="${c.id}">Modifica %</button> <button class="bs" data-a="c-att" data-id="${c.id}">${c.attivo?'Disattiva':'Riattiva'}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="5" class="text-center text-slate-400 italic">Nessun cliente.</td></tr>';
+ if(adm())$('#ag-c').innerHTML=agt.map(a=>{const m=rows.filter(r=>r.agente_id===a.id),t=tot(m);return`<div class="cd space-y-2"><h3 class="font-black text-sm">${esc(a.nome)}</h3><p class="text-xs text-slate-500">Zona: ${esc(a.zona||'-')}</p><div class="text-xs space-y-1 border-t pt-2"><p>Clienti seguiti: <b>${cli.filter(c=>c.agente_id===a.id).length}</b></p><p>Documenti: <b>${t.n}</b></p><p>Volume: <b class="text-indigo-600">€ ${eur(t.doc)}</b></p><p>Provvigioni da pagare: <b>€ ${eur(t.dap)}</b></p></div></div>`}).join('')||'<p class="text-sm text-slate-500">Nessun rappresentante.</p>';
+ if(!adm()){const n=nt.filter(x=>!x.letta).length;$('#bdg').textContent=n;$('#bdg').classList.toggle('hidden',!n);$('#nl').innerHTML=nt.map(x=>`<div class="p-2 rounded-xl bg-slate-50 border ${x.letta?'':'border-l-4 border-l-indigo-600 font-bold'}"><p>${esc(x.testo)}</p><span class="text-[9px] text-slate-400">${dt(x.created_at)}</span></div>`).join('')||'<p class="text-slate-400 italic">Nessun avviso.</p>'}}
+
+function contaSel(){const d=$$('.ckd:checked').length,p=$$('.ckp:checked').length;
+ $('#b-dist').disabled=!d;$('#b-dist').textContent=d?`Crea distinta (${d})`:'Crea distinta';$('#b-pv').disabled=!p;$('#b-pv').textContent=p?`Segna provvigioni pagate (${p})`:'Segna provvigioni pagate'}
+const sel=c=>$$(c+':checked').map(x=>+x.value);
+document.addEventListener('change',e=>{if(e.target.matches('.ckd,.ckp'))contaSel()});
+['#fi-cli','#fi-st','#fi-ag','#st-cli','#st-da','#st-a'].forEach(s=>$(s).onchange=disegna);
+$('#fi-reset').onclick=()=>{['#fi-cli','#fi-st','#fi-ag'].forEach(s=>$(s).value='');disegna()};
+$('#bell').onclick=()=>$('#nb').classList.toggle('hidden');
+
+function stampaDistinta(n){const l=rows.filter(r=>r.distinta_numero===n&&!r.annullato),t=tot(l),pr=sm(l,r=>r.provv_cent);
+ $('#pr').innerHTML=`<div style="font-family:sans-serif;padding:16px;max-width:190mm;margin:0 auto"><h1 style="font-size:20px;margin:0">DISTINTA DI INCASSO N. ${n}</h1><p style="font-size:12px;color:#555">Agente: ${esc(l[0]?l[0].agente:'')} | Stampata il ${dt(oggi())}</p><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:12px"><tr><th>Documento</th><th>Cliente</th><th>Data</th><th style="text-align:right">Importo</th><th style="text-align:right">Provvigione</th></tr>${l.map(r=>`<tr><td>${esc(r.tipo)} ${r.numero??''}</td><td>${esc(r.cliente)}</td><td>${dt(r.data_doc)}</td><td style="text-align:right">${eur(r.importo_cent)}</td><td style="text-align:right">${eur(r.provv_cent)}</td></tr>`).join('')}</table><p style="text-align:right;font-size:13px;margin-top:14px">Totale incassato: <b>€ ${eur(t.doc)}</b><br>Provvigioni trattenute: <b>€ ${eur(pr)}</b><br>Netto da consegnare: <b>€ ${eur(t.doc-pr)}</b></p></div>`;
+ document.body.classList.add('pr');window.print();document.body.classList.remove('pr')}
+
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=+b.dataset.id;let ok=false;
+ if(a==='stp')return stampaDistinta(id);
+ if(a==='n-lette'){if(await rpc('notifiche_segna_lette',{}))carica();return}
+ if(a==='inc'){const d=isoDa(prompt('Data incasso (GG/MM/AAAA)',dt(oggi())));if(!d)return msg('Data non valida',true);ok=await rpc('segna_incassato',{p_movimento_id:id,p_data_incasso:d})}
+ if(a==='ann-inc'){if(!confirm('Annullare questo incasso?'))return;ok=await rpc('annulla_incasso',{p_movimento_id:id})}
+ if(a==='ann-doc'){const m=prompt("Motivo dell'annullamento del documento:");if(!m)return;ok=await rpc('annulla_movimento',{p_movimento_id:id,p_motivo:m})}
+ if(a==='conf'){if(!confirm('Confermare la distinta? I documenti risulteranno ricevuti dalla Sede.'))return;ok=await rpc('conferma_distinta',{p_distinta_id:id})}
+ if(a==='resp'){const m=prompt('Motivo per cui respingi la distinta:');if(!m)return;ok=await rpc('annulla_distinta',{p_distinta_id:id,p_motivo:m})}
+ if(a==='c-pct'||a==='c-att'){const c=cli.find(x=>x.id===id);let p=+c.perc_provv,att=c.attivo;
+  if(a==='c-pct'){p=parseFloat(String(prompt('Provvigione % per '+c.nome,p)).replace(',','.'));if(isNaN(p))return}else att=!att;
+  ok=await rpc('admin_modifica_cliente',{p_id:id,p_perc:p,p_agente_id:c.agente_id,p_attivo:att})}
+ if(ok){msg('Fatto');carica()}});
+
+$('#b-dist').onclick=async()=>{const ids=sel('.ckd');if(!ids.length||!confirm(`Inviare alla Sede una distinta con ${ids.length} documenti?`))return;if(await rpc('crea_distinta',{p_movimenti:ids})){msg('Distinta inviata alla Sede');carica()}};
+$('#b-pv').onclick=async()=>{const ids=sel('.ckp');if(!ids.length)return;const d=isoDa(prompt('Data di pagamento delle provvigioni (GG/MM/AAAA)',dt(oggi())));if(!d)return msg('Data non valida',true);if(await rpc('segna_provvigione_pagata',{p_movimenti:ids,p_data:d})){msg('Provvigioni segnate come pagate');carica()}};
+$('#r-ok').onclick=async()=>{const imp=Math.round(parseFloat($('#r-imp').value)*100);if(!imp||imp<=0)return msg('Inserisci un importo positivo',true);
+ const ok=await rpc('registra_movimento',{p_cliente_id:+$('#r-cli').value,p_tipo:$('#r-tipo').value,p_numero:$('#r-num').value?parseInt($('#r-num').value,10):null,p_data:$('#r-data').value,p_importo_cent:imp,p_nota:$('#r-nota').value||null});
+ if(ok){$('#r-imp').value='';$('#r-num').value='';$('#r-nota').value='';msg('Documento registrato');carica()}};
+$('#c-ok').onclick=async()=>{const p=parseFloat($('#c-perc').value);if(!$('#c-nome').value.trim()||isNaN(p))return msg('Compila nome e percentuale',true);
+ if(await rpc('admin_crea_cliente',{p_nome:$('#c-nome').value,p_perc:p,p_agente_id:+$('#c-ag').value})){$('#c-nome').value='';msg('Cliente salvato');carica()}};
+$('#a-ok').onclick=async()=>{if(!$('#a-nome').value.trim())return msg('Inserisci il nome',true);
+ if(await rpc('admin_crea_agente',{p_nome:$('#a-nome').value,p_zona:$('#a-zona').value||null})){$('#a-nome').value='';$('#a-zona').value='';msg('Rappresentante salvato');carica()}};
+$('#st-stampa').onclick=()=>window.print();
+$('#st-csv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const h=['Tipo','Numero','Agente','Cliente','Data','Importo','Incassato il','Distinta','Ricevuto Sede','Provvigione','Pagata il','Stato'];
+ const l=vista.map(r=>[r.tipo,r.numero,r.agente,r.cliente,dt(r.data_doc),(r.importo_cent/100).toFixed(2),dt(r.data_incasso),r.distinta_numero,dt(r.data_conferma),(r.provv_cent/100).toFixed(2),dt(r.provv_pagata_il),r.stato_finale].map(q).join(';'));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[h.map(q).join(';'),...l].join('\n')],{type:'text/csv'}));a.download='storico_incassi.csv';a.click()};
+avvia();
+</script>
+</body>
+</html>
